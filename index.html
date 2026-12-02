@@ -71,6 +71,27 @@ table.s input{width:70px;border:1px solid var(--line);border-radius:6px;text-ali
 .guide{line-height:1.65;font-size:14px}.guide h3{font-size:15px;margin:14px 0 4px;color:var(--ink)}.guide ul{padding-left:20px;margin:4px 0 10px}.guide li{margin:3px 0}.guide .tip{background:var(--pri2);border-radius:9px;padding:9px 11px;margin:10px 0}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
 #toast.on{opacity:1}
+.bar h1.home-link{cursor:pointer;padding:4px 8px;border-radius:8px;user-select:none;margin-right:2px}
+.bar h1.home-link:hover,.bar h1.home-link:focus{background:var(--pri2);color:var(--pri);outline:none}
+.home-hero{text-align:center;padding:26px 10px 14px}
+.home-hero .logo{font-size:50px}
+.home-hero h2{margin:6px 0 4px;font-size:23px}
+.home-hero p{color:var(--mut);margin:0 auto;max-width:520px;line-height:1.6}
+.home-hero .btn{padding:10px 16px;font-size:15px}
+.shgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:8px}
+.shcard{text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;display:block;width:100%}
+.shcard:hover,.shcard.cur{border-color:var(--pri);background:var(--pri2)}
+.shcard b{display:block;font-size:15px;margin-bottom:3px}
+.shcard small{color:var(--mut);display:block;line-height:1.5}
+.pbar{height:5px;background:var(--line);border-radius:5px;margin-top:8px}
+.pbar i{display:block;height:100%;background:var(--ok);border-radius:5px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.box.wide{max-width:580px}
+.box textarea{width:100%;min-height:160px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}
+.gl{display:grid;grid-template-columns:auto 1fr;gap:7px 10px;align-items:start;margin:6px 0 10px}
+.gl .k{background:var(--pri2);color:var(--pri);border-radius:8px;padding:3px 9px;font-size:13px;white-space:nowrap;font-weight:600;text-align:center}
+.gl .v{font-size:13.5px;line-height:1.55}
+@media(max-width:480px){.gl{grid-template-columns:1fr}.gl .k{justify-self:start}}
 
 /* ---- printable sheet (print + pdf) ---- */
 #printArea{display:none}
@@ -196,23 +217,47 @@ function sumHTML(sh,edit){
 }
 
 /* ================= स्क्रीन ================= */
+let HOME=false;
+function goHome(){HOME=true;render();window.scrollTo(0,0)}
+function openSheet(id){S.active=id;HOME=false;save();render();window.scrollTo(0,0)}
 function renderBar(){
+  const inSheet=!!(S.sheets.length&&!HOME&&cur());
   const opts=S.sheets.map(s=>`<option value="${s.id}" ${s.id===S.active?'selected':''}>${esc(s.name)}</option>`).join('');
-  $('#bar').innerHTML=`<h1>📋 अंकसूची</h1>
-   ${S.sheets.length?`<select id="sel">${opts}</select>`:''}
-   <button class="btn pri" onclick="openWizard()">＋ नई शीट</button>
-   ${S.sheets.length?`<button class="btn" onclick="editSheet()">✎ बदलें</button>
-   <button class="btn" onclick="renameSheet()">✎ नाम बदलें</button>
-   <button class="btn" onclick="dupSheet()">⧉ कॉपी</button>
-   <button class="btn del" onclick="delSheet()">🗑</button>`:''}
+  $('#bar').innerHTML=`<h1 class="home-link" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()" tabindex="0" role="button" title="होम पेज खोलें">📋 अंकसूची</h1>
+   ${inSheet?`<select id="sel" title="दूसरी शीट चुनें">${opts}</select>`:''}
+   <button class="btn pri" onclick="openWizard()" title="नई अंकसूची शीट बनाएं">＋ नई शीट</button>
+   ${inSheet?`<button class="btn" onclick="editSheet()" title="कक्षा, विषय, पूर्णांक, विद्यार्थी संख्या आदि सुधारें">✎ बदलें</button>
+   <button class="btn" onclick="renameSheet()" title="सिर्फ़ शीट का नाम बदलें">✎ नाम बदलें</button>
+   <button class="btn" onclick="dupSheet()" title="इसी कक्षा-परीक्षा की नई विषय-शीट बनाएं (अंक खाली)">⧉ कॉपी</button>
+   <button class="btn del" onclick="delSheet()" title="यह शीट हमेशा के लिए हटाएं">🗑</button>`:''}
    <span class="sp"></span>
-   <label class="sw"><input type="checkbox" id="af" ${S.settings.autofill?'checked':''}> ऑटो-फिल</label>
-   ${S.sheets.length?`<button class="btn ic ${UNLOCK?'on':''}" onclick="toggleLock()" title="अनुक्रमांक/ऑटो-फिल बदलने के लिए ताला खोलें">${UNLOCK?'🔓':'🔒'}</button>`:''}
-   <button class="btn" onclick="openSettings()">⚙ सेटिंग</button>
-    <button class="btn" onclick="showGuide()">❔ परिचय</button>
-   ${S.sheets.length?`<button class="btn pri" onclick="makePDF()">⬇ PDF</button><button class="btn" onclick="doPrint()">🖨 प्रिंट</button>`:''}`;
-  const sel=$('#sel');if(sel)sel.onchange=e=>{S.active=e.target.value;save();render()};
-  $('#af').onchange=e=>{S.settings.autofill=e.target.checked;save();render();toast(e.target.checked?'ऑटो-फिल चालू':'ऑटो-फिल बंद — योग, ग्रेड व गोशवारा हाथ से भरें')};
+   ${inSheet?`<label class="sw" title="चालू होने पर योग, ग्रेड और गोशवारा अपने-आप बनते हैं"><input type="checkbox" id="af" ${S.settings.autofill?'checked':''}> ऑटो-फिल</label>
+   <button class="btn ic ${UNLOCK?'on':''}" onclick="toggleLock()" title="अनुक्रमांक, योग, शब्द, ग्रेड और गोशवारा हाथ से बदलने के लिए ताला खोलें">${UNLOCK?'🔓':'🔒'}</button>`:''}
+   <button class="btn" onclick="openSettings()" title="स्कूल का नाम, ग्रेड प्रतिशत और बैकअप">⚙ सेटिंग</button>
+   <button class="btn" onclick="showGuide()" title="हर बटन और काम करने का तरीका पढ़ें">❔ परिचय</button>
+   ${inSheet?`<button class="btn pri" onclick="makePDF()" title="इस शीट की PDF डाउनलोड करें">⬇ PDF</button><button class="btn" onclick="doPrint()" title="इस शीट का प्रिंट निकालें">🖨 प्रिंट</button>`:''}`;
+  const sel=$('#sel');if(sel)sel.onchange=e=>openSheet(e.target.value);
+  const af=$('#af');if(af)af.onchange=e=>{S.settings.autofill=e.target.checked;save();render();toast(e.target.checked?'ऑटो-फिल चालू':'ऑटो-फिल बंद — योग, ग्रेड व गोशवारा हाथ से भरें')};
+}
+function homeHTML(){
+  const n=S.sheets.length;
+  const cards=S.sheets.map(s=>{
+    const tot=s.rolls.length,f=Object.values(s.marks||{}).filter(x=>x&&String(x.t||'').trim()!=='').length,pc=tot?Math.min(100,Math.round(f/tot*100)):0;
+    return `<button class="shcard ${s.id===S.active?'cur':''}" onclick="openSheet('${s.id}')"><b>${esc(s.name)}</b><small>${esc(title(s))}</small><small>${tot} विद्यार्थी · अंक भरे: ${f}/${tot}</small><div class="pbar"><i style="width:${pc}%"></i></div></button>`}).join('');
+  return `<div class="card home-hero">
+    <div class="logo">📋</div>
+    <h2>अंकसूची</h2>
+    <p>${n?'अपनी कोई शीट खोलें, नई शीट बनाएँ, या पुराना बैकअप वापस लाएँ।':'अभी कोई शीट नहीं है। नई अंकसूची बनाकर शुरुआत करें या सेव की हुई बैकअप फ़ाइल खोलकर पुराना डेटा वापस लाएँ।'}</p>
+    <div class="home-actions">
+      <button class="btn pri" onclick="openWizard()">＋ नई शीट बनाएं</button>
+      <label class="btn" title="पहले सेव की हुई बैकअप फ़ाइल (.json) चुनें">⬆ बैकअप खोलें<input type="file" accept=".json,application/json" hidden onchange="importData(this.files[0]);this.value=''"></label>
+      ${n?`<button class="btn" onclick="exportData()" title="सारी शीटों की बैकअप फ़ाइल डाउनलोड करें">⬇ बैकअप सेव करें</button>`:''}
+      <button class="btn" onclick="showGuide()">❔ परिचय</button>
+      <button class="btn" onclick="openSettings()">⚙ सेटिंग</button>
+    </div>
+    <div class="hint">बैकअप खोलने पर इस ब्राउज़र का मौजूदा डेटा बदल जाता है — पहले ⬇ बैकअप सेव करना न भूलें।</div>
+  </div>
+  ${n?`<h3 style="margin:14px 2px 6px">आपकी शीटें (${n})</h3><div class="shgrid">${cards}</div>`:''}`;
 }
 let UNLOCK=false;
 function toggleLock(){UNLOCK=!UNLOCK;render();toast(UNLOCK?'🔓 खुला — अनुक्रमांक, योग, शब्द व ग्रेड बदल सकते हैं':'🔒 लॉक हो गया')}
@@ -231,22 +276,13 @@ function rowHTML(sh,i){
 function render(){
   renderBar();
   const sh=cur(),m=$('#main');
-  if(!sh){m.innerHTML=`<div class="card empty">
-    <div style="font-size:48px">📋</div>
-    <h2 style="margin:8px 0 4px">अंकसूची में आपका स्वागत है</h2>
-    <p>अभी कोई शीट उपलब्ध नहीं है। नई अंकसूची बनाकर शुरुआत करें या पहले से सेव बैकअप फ़ाइल खोलकर अपना पुराना डेटा वापस लाएँ।</p>
-    <div class="home-actions">
-      <button class="btn pri" onclick="openWizard()">＋ नई शीट बनाएं</button>
-      <label class="btn">⬆ बैकअप खोलें<input type="file" accept=".json,application/json" hidden onchange="importData(this.files[0]);this.value=''"></label>
-    </div>
-    <div class="hint">बैकअप खोलने पर इस ब्राउज़र का मौजूदा डेटा बदल सकता है।</div>
-  </div>`;return}
+  if(HOME||!sh){m.innerHTML=homeHTML();return}
   m.innerHTML=`<div class="card"><div class="chips">
     <span class="chip">कक्षा: ${esc(sh.cls)}</span><span class="chip">विषय: ${esc(sh.subject)}</span>
     <span class="chip">${esc(title(sh))}</span>
     <span class="chip">पूर्णांक: सै. ${esc(sh.maxT)} + प्रा. ${esc(sh.maxP)}</span>
     <span class="chip">${sh.rolls.length} विद्यार्थी</span></div>
-    <div class="hint">अंक भरें — Enter दबाने पर नीचे वाली पंक्ति में जाएगा। अनुपस्थित हो तो सैद्धांतिक में <b>A</b> लिखें। डेटा इसी फोन/कंप्यूटर में अपने-आप सेव होता है।${UNLOCK?'<br>🔓 <b>खुला है:</b> अनुक्रमांक, योग, शब्द, ग्रेड और गोशवारा बदल सकते हैं (खाली छोड़ने पर फिर ऑटो हो जाएगा)।':'<br>🔒 अनुक्रमांक या ऑटो-फिल वाले खाने बदलने हों तो ऊपर ताले वाला बटन दबाएँ।'}</div></div>
+    <div class="hint">अंक भरें — Enter दबाने पर नीचे वाली पंक्ति में जाएगा। अनुपस्थित हो तो सैद्धांतिक में <b>A</b> लिखें। डेटा इसी फोन/कंप्यूटर में अपने-आप सेव होता है। Excel से कॉपी किए अंक किसी खाने में <b>Ctrl+V</b> करके चिपका सकते हैं।${UNLOCK?'<br>🔓 <b>खुला है:</b> अनुक्रमांक, योग, शब्द, ग्रेड और गोशवारा बदल सकते हैं (खाली छोड़ने पर फिर ऑटो हो जाएगा)।':'<br>🔒 अनुक्रमांक या ऑटो-फिल वाले खाने बदलने हों तो ऊपर ताले वाला बटन दबाएँ।'}</div>${toolsHTML()}</div>
    <div class="tw"><table class="t"><thead><tr><th>क्र.</th><th>अनुक्रमांक</th><th>सैद्धांतिक<br><small>/${esc(sh.maxT)}</small></th><th>प्रायोगिक/<br>प्रोजेक्ट<br><small>/${esc(sh.maxP)}</small></th><th>योग</th><th>शब्दों में</th><th>ग्रेड A.C</th><th>ग्रेड R.MSA</th></tr></thead>
    <tbody id="tb">${sh.rolls.map((_,i)=>rowHTML(sh,i)).join('')}</tbody></table></div>
    <h3 style="margin:16px 2px 6px">गोशवारा</h3><div class="sumbox" id="sumBox">${sumHTML(sh,true)}</div>`;
@@ -294,15 +330,84 @@ document.addEventListener('input',e=>{
   }
 });
 document.addEventListener('keydown',e=>{
-  const d=e.target.dataset,sel=d.f?`[data-f="${d.f}"]`:d.ov?`[data-ov="${d.ov}"]`:d.roll?'[data-roll]':null;
-  if(e.key!=='Enter'||!sel)return;
+  const d=e.target.dataset||{},sel=d.f?`[data-f="${d.f}"]`:d.ov?`[data-ov="${d.ov}"]`:d.roll?'[data-roll]':null;
+  if(!sel||!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
   e.preventDefault();
-  const tr=e.target.closest('tr'),nx=tr.nextElementSibling;
+  const up=e.key==='ArrowUp'||(e.key==='Enter'&&e.shiftKey);
+  const tr=e.target.closest('tr'),nx=up?tr.previousElementSibling:tr.nextElementSibling;
   if(nx){const n=nx.querySelector('input'+sel);if(n){n.focus();n.select()}}
 });
 
+/* ================= Excel जैसा कॉपी / पेस्ट ================= */
+function colKeys(sh){const k=['t'];if(+sh.maxP>0)k.push('p');if(!S.settings.autofill)k.push('tot','ac','rm');return k}
+function parseGrid(txt){
+  const rows=String(txt).replace(/\r\n?/g,'\n').split('\n');
+  while(rows.length&&rows[rows.length-1].trim()==='')rows.pop();
+  return rows.map(r=>r.split('\t').map(c=>c.trim().replace(/^"(.*)"$/,'$1')));
+}
+function applyGrid(sh,r0,k0,grid){
+  const keys=colKeys(sh);let rows=0,cells=0;
+  grid.forEach((row,ri)=>{
+    const i=r0+ri;if(i>=sh.rolls.length)return;rows++;
+    row.forEach((v,ci)=>{const key=keys[k0+ci];if(!key)return;(sh.marks[i]=sh.marks[i]||{})[key]=v;cells++});
+  });
+  return{rows,cells,skipped:grid.length-rows};
+}
+function pasteMsg(r){return `✔ ${r.rows} पंक्तियाँ चिपकीं (${r.cells} खाने)`+(r.skipped?` — ${r.skipped} अतिरिक्त पंक्तियाँ छोड़ दी गईं`:'')}
+document.addEventListener('paste',e=>{
+  const t=e.target,sh=cur();if(!sh||HOME||!t||!t.dataset)return;
+  const txt=((e.clipboardData||window.clipboardData).getData('text')||'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
+  if(!/[\t\n]/.test(txt))return;
+  if(t.dataset.f){
+    const keys=colKeys(sh),k0=keys.indexOf(t.dataset.f);if(k0<0)return;
+    e.preventDefault();
+    const i0=+t.closest('tr').dataset.i,key=t.dataset.f,r=applyGrid(sh,i0,k0,parseGrid(txt));
+    saveNow();render();toast(pasteMsg(r));
+    const n=document.querySelector(`#tb tr[data-i="${i0}"] input[data-f="${key}"]`);if(n)n.focus();
+  }else if(t.dataset.roll){
+    e.preventDefault();
+    const i0=+t.closest('tr').dataset.i;let c=0;
+    parseGrid(txt).forEach((row,ri)=>{const i=i0+ri;if(i<sh.rolls.length&&row[0]){sh.rolls[i]=row[0];c++}});
+    saveNow();render();toast(`✔ ${c} अनुक्रमांक चिपके`);
+  }
+});
+function toolsHTML(){
+  return `<div class="tools">
+    <button class="btn" onclick="copyTable()" title="पूरी सारणी कॉपी करें, फिर Excel/Sheets में Ctrl+V करें">📋 सारणी कॉपी (Excel के लिए)</button>
+    <button class="btn" onclick="openPaste()" title="Excel से कॉपी किए अंक यहाँ चिपकाएँ">📥 Excel से अंक चिपकाएँ</button></div>`;
+}
+function copyText(txt){
+  const ok=()=>toast('✔ कॉपी हो गया — अब Excel में Ctrl+V करें');
+  const fallback=()=>{const a=document.createElement('textarea');a.value=txt;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')?ok():toast('कॉपी नहीं हो पाया')}catch(e){toast('कॉपी नहीं हो पाया')}a.remove()};
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(txt).then(ok,fallback);else fallback();
+}
+function copyTable(){
+  const sh=cur();if(!sh)return;const hasP=+sh.maxP>0,cl=v=>String(v??'').replace(/[\t\r\n]+/g,' ');
+  const head=['क्र.','अनुक्रमांक','सैद्धांतिक',...(hasP?['प्रायोगिक/प्रोजेक्ट']:[]),'योग','शब्दों में','ग्रेड A.C','ग्रेड R.MSA'];
+  const rows=sh.rolls.map((r,i)=>{const m=sh.marks[i]||{},c=calc(sh,i);return[i+1,r,m.t||'',...(hasP?[m.p||'']:[]),c.tot,c.w,c.ac,c.rm].map(cl).join('\t')});
+  copyText([head.join('\t'),...rows].join('\n'));
+}
+function openPaste(){
+  const sh=cur();if(!sh)return;const keys=colKeys(sh);
+  const nm={t:'सैद्धांतिक',p:'प्रायोगिक/प्रोजेक्ट',tot:'योग',ac:'ग्रेड A.C',rm:'ग्रेड R.MSA'};
+  openModal(`<h2>📥 Excel से अंक चिपकाएँ</h2>
+   <div class="hint">Excel/Google Sheets में अंकों वाले खाने चुनकर कॉपी करें और नीचे चिपकाएँ। एक से ज़्यादा कॉलम हों तो वे चुने हुए कॉलम से आगे के खानों में क्रम से भरेंगे। अनुपस्थित के लिए <b>A</b> लिखा हो तो वैसा ही रहेगा।</div>
+   <div class="row2"><div><label>किस क्रमांक से शुरू करें</label><input type="number" id="pa_row" min="1" max="${sh.rolls.length}" value="1"></div>
+   <div><label>किस कॉलम से शुरू करें</label><select id="pa_col">${keys.map((k,i)=>`<option value="${i}">${nm[k]}</option>`).join('')}</select></div></div>
+   <label>यहाँ चिपकाएँ (Ctrl+V, या मोबाइल में दबाकर Paste)</label>
+   <textarea id="pa_txt" placeholder="जैसे:&#10;45&#10;38&#10;A&#10;72"></textarea>
+   <div class="foot"><button class="btn" onclick="closeModal()">रद्द करें</button><button class="btn pri" onclick="doPasteModal()">✔ चिपकाएँ</button></div>`,'wide');
+  setTimeout(()=>$('#pa_txt')?.focus(),50);
+}
+function doPasteModal(){
+  const sh=cur(),r0=Math.floor(+$('#pa_row').value)-1,k0=+$('#pa_col').value,g=parseGrid($('#pa_txt').value);
+  if(!(r0>=0&&r0<sh.rolls.length))return toast('सही क्रमांक लिखें');
+  if(!g.length||!g.some(r=>r.some(c=>c!=='')))return toast('पहले अंक चिपकाएँ');
+  const r=applyGrid(sh,r0,k0,g);saveNow();closeModal();render();toast(pasteMsg(r));
+}
+
 /* ================= मोडल ================= */
-function openModal(h){$('#box').innerHTML=h;$('#modal').classList.add('on')}
+function openModal(h,cls){$('#box').className='box'+(cls?' '+cls:'');$('#box').innerHTML=h;$('#modal').classList.add('on')}
 function closeModal(){$('#modal').classList.remove('on')}
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal'&&!window.W)closeModal()});
 
@@ -360,7 +465,7 @@ function wNext(){
   if(s===5){
     const n=Math.floor(+d.n);if(!(n>0&&n<=500))return toast('1 से 500 के बीच संख्या लिखें');
     const sh={id:uid(),name:`कक्षा ${d.cls} – ${d.subject} – ${d.exam==='c'?d.examName:EXAMS[d.exam]}`,cls:d.cls,subject:d.subject,exam:d.exam,examName:d.examName||'',year:acYear(),maxT:d.maxT,maxP:d.maxP,first:d.first,rolls:mkRolls(d.first,n),marks:{},sum:{ac:{},rm:{}}};
-    S.sheets.push(sh);S.active=sh.id;saveNow();W=null;window.W=null;closeModal();render();toast('शीट तैयार ✔');return;
+    S.sheets.push(sh);S.active=sh.id;HOME=false;saveNow();W=null;window.W=null;closeModal();render();toast('शीट तैयार ✔');return;
   }
   W.step++;wizard();
 }
@@ -418,7 +523,7 @@ function createDuplicate(){
   if(!sub)return toast('नया विषय लिखें');
   const c=clone(sh);c.id=uid();c.subject=sub;c.name=`कक्षा ${c.cls} – ${c.subject} – ${examLabel(c)}`;
   c.marks={};c.sum={ac:{},rm:{}};c.sumOv={};
-  S.sheets.push(c);S.active=c.id;saveNow();closeModal();render();toast('नई शीट बन गई ✔');
+  S.sheets.push(c);S.active=c.id;HOME=false;saveNow();closeModal();render();toast('नई शीट बन गई ✔');
 }
 function delSheet(){
   const sh=cur();if(!confirm(`"${sh.name}" हमेशा के लिए हटाएं?`))return;
@@ -453,7 +558,7 @@ function exportData(){
 }
 function importData(f){
   if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.sheets)throw 0;if(!confirm('मौजूदा डेटा बदल जाएगा। आगे बढ़ें?'))return;S=x;S.settings=Object.assign(defState().settings,S.settings||{});saveNow();closeModal();render();toast('बैकअप खुल गया ✔')}catch(e){toast('गलत फ़ाइल')}};
+  r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.sheets)throw 0;if(!confirm('मौजूदा डेटा बदल जाएगा। आगे बढ़ें?'))return;S=x;S.settings=Object.assign(defState().settings,S.settings||{});HOME=true;saveNow();closeModal();render();toast('बैकअप खुल गया ✔')}catch(e){toast('गलत फ़ाइल')}};
   r.readAsText(f);
 }
 
@@ -486,28 +591,57 @@ async function makePDF(){
 /* ================= पहली बार उपयोग: परिचय / सहायता ================= */
 function showGuide(){
   openModal(`<div class="guide">
-    <div style="text-align:center;padding:8px 4px 14px">
-      <div style="font-size:42px">📋</div>
-      <h2 style="font-size:22px;margin:6px 0">अंकसूची में आपका स्वागत है!</h2>
-      <p style="color:var(--mut);margin:0">स्कूल की अंकसूची तैयार करने का आसान डिजिटल तरीका</p>
+    <div style="text-align:center;padding:6px 4px 12px">
+      <div style="font-size:40px">📋</div>
+      <h2 style="font-size:21px;margin:6px 0">अंकसूची — उपयोग गाइड</h2>
+      <p style="color:var(--mut);margin:0">हर बटन क्या करता है और अंक कैसे भरें — सब एक जगह</p>
     </div>
-    <div class="tip">
-      यह टूल आपकी कक्षा के विद्यार्थियों के अंक व्यवस्थित रखने के लिए बनाया गया है। आप हर विषय और परीक्षा की अलग शीट बना सकते हैं। अंक भरते ही कुल अंक, अंकों का हिंदी शब्दों में रूप, ग्रेड और विद्यार्थियों का गोशवारा तैयार हो जाता है।
+    <div class="tip">🏠 <b>होम पेज:</b> ऊपर बाईं ओर <b>📋 अंकसूची</b> पर क्लिक करने से कभी भी होम पेज खुलता है। वहाँ आपकी सारी शीटें दिखती हैं (कितने अंक भरे गए, यह भी), और <b>नई शीट</b>, <b>बैकअप खोलें / सेव करें</b>, सेटिंग तथा यह परिचय मिलते हैं।</div>
+
+    <h3>1) तीन कदम में शुरुआत</h3>
+    <ul>
+      <li><b>＋ नई शीट</b> दबाएँ और कक्षा, विषय, परीक्षा, पूर्णांक, पहला अनुक्रमांक व विद्यार्थियों की संख्या बताएँ। बाकी अनुक्रमांक अपने-आप बन जाते हैं।</li>
+      <li>सारणी में अंक भरें, या Excel से कॉपी करके सीधे चिपका दें।</li>
+      <li>⚙ सेटिंग में स्कूल व मूल्यांकनकर्ता का नाम भरें, फिर <b>⬇ PDF</b> या <b>🖨 प्रिंट</b> करें।</li>
+    </ul>
+
+    <h3>2) ऊपर की पट्टी के बटन</h3>
+    <div class="gl">
+      <span class="k">📋 अंकसूची</span><span class="v">होम पेज खोलता है — सभी शीटों की सूची, नई शीट और बैकअप।</span>
+      <span class="k">शीट सूची ▾</span><span class="v">दूसरी शीट पर जाने के लिए। (शीट खुली होने पर दिखती है।)</span>
+      <span class="k">＋ नई शीट</span><span class="v">6 सवालों वाला विज़ार्ड खोलता है और नई शीट बनाता है।</span>
+      <span class="k">✎ बदलें</span><span class="v">कक्षा, विषय, परीक्षा, सत्र, पूर्णांक, पहला अनुक्रमांक और विद्यार्थी संख्या सुधारें। भरे हुए अंक वैसे ही रहते हैं।</span>
+      <span class="k">✎ नाम बदलें</span><span class="v">केवल शीट का नाम बदलता है, बाकी जानकारी वही रहती है।</span>
+      <span class="k">⧉ कॉपी</span><span class="v">उसी कक्षा-परीक्षा की नई विषय-शीट बनाता है; अंक खाली रहते हैं।</span>
+      <span class="k">🗑</span><span class="v">इस शीट को हमेशा के लिए हटाता है (पहले पूछता है)।</span>
+      <span class="k">ऑटो-फिल</span><span class="v">चालू हो तो अंक भरते ही योग, शब्दों में अंक, ग्रेड और गोशवारा अपने-आप बनते हैं। बंद करने पर ये सब हाथ से भर सकते हैं।</span>
+      <span class="k">🔒 / 🔓</span><span class="v">ताला खोलने पर अनुक्रमांक, योग, शब्द, ग्रेड और गोशवारा हाथ से बदल सकते हैं। बदला हुआ खाना नारंगी दिखता है; खाली करने पर फिर ऑटो हो जाता है।</span>
+      <span class="k">⚙ सेटिंग</span><span class="v">स्कूल/मूल्यांकनकर्ता का नाम, ग्रेड के प्रतिशत, और बैकअप।</span>
+      <span class="k">❔ परिचय</span><span class="v">यही गाइड फिर से खोलता है।</span>
+      <span class="k">⬇ PDF</span><span class="v">शीट की A4 PDF फ़ाइल डाउनलोड करता है।</span>
+      <span class="k">🖨 प्रिंट</span><span class="v">प्रिंटर के लिए तैयार पेज खोलता है (वहाँ "Save as PDF" भी चुन सकते हैं)।</span>
     </div>
-    <h3>आपकी पहली अंकसूची</h3>
-    <p>शुरुआत करने के लिए <b>＋ नई शीट</b> चुनें। अपनी कक्षा और विषय बताएं, परीक्षा का प्रकार चुनें और सैद्धांतिक तथा प्रायोगिक पूर्णांक भरें। इसके बाद पहला अनुक्रमांक और कक्षा में विद्यार्थियों की संख्या लिखें। बाकी अनुक्रमांक अपने-आप क्रम से भर जाएंगे।</p>
-    <h3>अंक भरने पर क्या होगा?</h3>
-    <p>विद्यार्थियों के अंक उनकी पंक्ति में भरें। Enter दबाने पर आप उसी कॉलम की अगली पंक्ति पर जा सकते हैं। ऑटो-फिल चालू रहने पर योग और ग्रेड अपने-आप निकलेंगे। अनुपस्थित विद्यार्थी के सैद्धांतिक अंक वाले खाने में A लिखें। गलत या तय पूर्णांक से अधिक अंक भरने पर टूल आपको संकेत देगा।</p>
-    <h3>अपनी शीट पर पूरा नियंत्रण</h3>
-    <p>ऊपर मौजूद <b>बदलें</b> विकल्प से शीट की जानकारी सुधारें और <b>नाम बदलें</b> से केवल शीट का नाम बदलें। <b>कॉपी</b> से उसी कक्षा और परीक्षा की नई विषय-शीट बना सकते हैं। ताले वाले विकल्प से जरूरत पड़ने पर अनुक्रमांक या अपने-आप निकले परिणामों को संपादित करें।</p>
-    <h3>रिपोर्ट और सुरक्षित डेटा</h3>
-    <p>शीट पूरी होने पर <b>PDF</b> डाउनलोड करें या <b>प्रिंट</b> निकालें। सेटिंग में स्कूल और मूल्यांकनकर्ता का नाम भरें तथा जरूरत के अनुसार ग्रेड प्रतिशत बदलें। वहीं से बैकअप फ़ाइल डाउनलोड करके अपने डेटा की एक सुरक्षित कॉपी रखें। खाली होम स्क्रीन पर <b>बैकअप खोलें</b> से उस फ़ाइल को दोबारा इस्तेमाल कर सकते हैं।</p>
-    <div class="tip">
-      <b>एक जरूरी बात:</b> आपका काम इसी डिवाइस के इसी ब्राउज़र में अपने-आप सेव होता है। ब्राउज़र का डेटा साफ करने या दूसरे फोन/कंप्यूटर पर जाने से पहले बैकअप फ़ाइल जरूर डाउनलोड करें।
+
+    <h3>3) Excel जैसी कॉपी-पेस्ट सुविधा</h3>
+    <div class="gl">
+      <span class="k">Ctrl+V</span><span class="v">Excel/Sheets से अंकों वाले खाने कॉपी करें, सारणी में जिस खाने से भरना है उसे चुनें और Ctrl+V दबाएँ। कई पंक्तियाँ और कई कॉलम एक साथ भर जाते हैं।</span>
+      <span class="k">📥 Excel से अंक चिपकाएँ</span><span class="v">मोबाइल या जब सीधा पेस्ट न चले: बटन दबाएँ, शुरुआती क्रमांक व कॉलम चुनें और अंक चिपकाएँ।</span>
+      <span class="k">📋 सारणी कॉपी</span><span class="v">पूरी सारणी (हेडिंग सहित) कॉपी करता है, ताकि Excel या Sheets में Ctrl+V से चिपका सकें।</span>
     </div>
-    <p style="text-align:center;color:var(--mut);font-size:13px;margin:12px 0 0">यह परिचय बाद में ऊपर दिए गए ❔ परिचय बटन से फिर पढ़ सकते हैं।</p>
+
+    <h3>4) अंक भरते समय</h3>
+    <ul>
+      <li><b>Enter</b> या <b>↓</b> से नीचे की पंक्ति, <b>Shift+Enter</b> या <b>↑</b> से ऊपर की पंक्ति में जाएँ।</li>
+      <li>अनुपस्थित विद्यार्थी के सैद्धांतिक खाने में <b>A</b> लिखें — ग्रेड "Abst" बनेगा।</li>
+      <li>पूर्णांक से ज़्यादा या गलत अंक भरने पर वह खाना लाल हो जाता है।</li>
+      <li>ग्रेड कुल अंक के प्रतिशत से तय होते हैं; सीमाएँ ⚙ सेटिंग में बदली जा सकती हैं।</li>
+    </ul>
+
+    <h3>5) डेटा और बैकअप</h3>
+    <p>आपका काम इसी ब्राउज़र में अपने-आप सेव होता है। दूसरे फोन/कंप्यूटर पर ले जाने या ब्राउज़र का डेटा साफ करने से पहले होम पेज या ⚙ सेटिंग से <b>⬇ बैकअप सेव करें</b>। वही फ़ाइल <b>⬆ बैकअप खोलें</b> से वापस खुलती है (इससे मौजूदा डेटा बदल जाता है)।</p>
+    <p style="text-align:center;color:var(--mut);font-size:13px;margin:12px 0 0">यह गाइड कभी भी ❔ परिचय बटन से दोबारा पढ़ सकते हैं।</p>
     <div class="foot"><span></span><button class="btn pri" onclick="closeModal();localStorage.setItem('marksheet.intro.seen','1')">शुरू करें</button></div>
-  </div>`);
+  </div>`,'wide');
 }
 
 render();
