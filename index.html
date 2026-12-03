@@ -904,7 +904,12 @@ function doImport(){
 function pageStyle(wide){
   const mm=Math.min(30,Math.max(5,+S.settings.margin||12));
   let e=document.getElementById('pgStyle');if(!e){e=document.createElement('style');e.id='pgStyle';document.head.appendChild(e)}
-  e.textContent=`@page{size:A4${wide?' landscape':''};margin:${mm}mm}`;return mm;
+  e.textContent=`@page{size:A4${wide?' landscape':''};margin:0}`;return mm;
+}
+/* @page मार्जिन 0 रखने से ब्राउज़र तारीख, नाम और पता नहीं छापता; हाशिया हर पेज पर इस ढाँचे से बनता है */
+function framed(html,mm){
+  const gap=`<tr><td style="height:${mm}mm;padding:0"></td></tr>`;
+  return `<table style="width:100%;border-collapse:collapse"><thead>${gap}</thead><tbody><tr><td style="padding:0 ${mm}mm">${html}</td></tr></tbody><tfoot>${gap}</tfoot></table>`;
 }
 function sheetHTML(sh){
   const st=cfgOf(sh),hasP=+sh.maxP>0,tot=(+sh.maxT||0)+(+sh.maxP||0);
@@ -960,7 +965,7 @@ function checkThen(label,go){
   openModal(`<h2>⚠ ${label} से पहले जाँच लें</h2><ul style="line-height:1.8;padding-left:20px">${l.map(x=>`<li>${x}</li>`).join('')}</ul>
     <div class="foot" style="flex-wrap:wrap"><button class="btn pri" onclick="closeModal()">✎ पहले सुधारें</button><button class="btn" onclick="closeModal();GO()">फिर भी ${label} करें</button></div>`);
 }
-function doPrint(){const sh=cur();if(!sh)return;pageStyle();$('#printArea').innerHTML=sheetHTML(sh);document.title=fileName(sh);setTimeout(()=>window.print(),80)}
+function doPrint(){const sh=cur();if(!sh)return;const mm=pageStyle();$('#printArea').innerHTML=framed(sheetHTML(sh),mm);document.title=fileName(sh);setTimeout(()=>window.print(),80)}
 async function makePDF(){
   const sh=cur();if(!sh)return;
   if(!window.html2pdf){toast('PDF टूल लोड नहीं हुआ। प्रिंट खुल रहा है — "Save as PDF" चुनें');return doPrint()}
@@ -1036,7 +1041,7 @@ function resultHTML(){
 const resultName=()=>{const s=RS.sheets[0];return `परिणाम – कक्षा ${clsLabel(s)} – ${title(s)}`.replace(/[\\/:*?"<>|]/g,'')};
 function copyResult(){copyText([resultHead(),...resultRows()].map(r=>r.map(x=>String(x).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n'))}
 function printResult(){
-  pageStyle(true);$('#printArea').innerHTML=resultHTML();document.title=resultName();setTimeout(()=>window.print(),80);
+  const mm=pageStyle(true);$('#printArea').innerHTML=framed(resultHTML(),mm);document.title=resultName();setTimeout(()=>window.print(),80);
 }
 async function pdfResult(){
   if(!window.html2pdf){toast('PDF टूल लोड नहीं हुआ। प्रिंट खुल रहा है — "Save as PDF" चुनें');return printResult()}
