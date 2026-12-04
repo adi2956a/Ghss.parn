@@ -173,6 +173,11 @@ table.t input.sug{color:#0b63c4;background:#eaf3ff;font-style:italic}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block}
 }
+.gbar{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.gl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 11px;border-radius:9px;color:#222}
+.gl.g-near{background:#fff0b8}.gl.g-diff{background:#ffd6e0}.gl.g-done{background:#d5f3d8}
+table.t tbody tr.g-near td{background:#fff0b8;color:#222}table.t tbody tr.g-diff td{background:#ffd6e0;color:#222}table.t tbody tr.g-done td{background:#d5f3d8;color:#222}
+table.t tbody tr:is(.g-near,.g-diff,.g-done) input{color:#222}
 </style>
 </head>
 <body>
@@ -201,11 +206,57 @@ const GT={
 const EXAMS={q:'त्रैमासिक',h:'अर्धवार्षिक',a:'वार्षिक'};
 const SUBJ_JR=['हिंदी','अंग्रेजी','गणित','विज्ञान','सामाजिक विज्ञान','संस्कृत','पर्यावरण','कंप्यूटर','उर्दू','कला शिक्षा','शारीरिक शिक्षा'];
 const SUBJ_SR=['सामान्य हिंदी','अंग्रेजी (सामान्य)','हिंदी साहित्य','संस्कृत','उर्दू','भौतिक शास्त्र','रसायन शास्त्र','जीव विज्ञान','गणित','जैव प्रौद्योगिकी','कंप्यूटर साइंस','इतिहास','भूगोल','राजनीति विज्ञान','अर्थशास्त्र','समाजशास्त्र','मनोविज्ञान','दर्शनशास्त्र','लेखाशास्त्र','व्यवसाय अध्ययन','व्यावसायिक गणित','उद्यमिता','कृषि','गृह विज्ञान','शारीरिक शिक्षा','चित्रकला','संगीत','पर्यावरण शिक्षा'];
+/* ---- व्यावसायिक (NSQF) विषय: 9–10 और 11–12 ---- */
+const VOC_JR=['Health Care','IT-ITeS (Data Entry)','Beauty & Wellness','Electronics & Hardware','Agriculture (Vocational)','Retail','Private Security','Physical Education (Vocational)','Artificial Intelligence'];
+const VOC_SR=['Health Care','IT-ITeS (Web Developer)','IT-ITeS (Software Developer)','Beauty & Wellness','Electronics & Hardware','Agriculture (Vocational)','Retail','Private Security','Food Processing','Management & Entrepreneurship'];
+/* संकाय के अनुसार सुझाव (सलाह मात्र; स्कूल में जो ट्रेड चलता हो वही चुनें) */
+const VOC_STREAM={'जीव विज्ञान':['Health Care','Agriculture (Vocational)','Food Processing','Beauty & Wellness'],'गणित':['IT-ITeS (Web Developer)','IT-ITeS (Software Developer)','Electronics & Hardware'],'कला':['Beauty & Wellness','Retail','Private Security','IT-ITeS (Web Developer)'],'वाणिज्य':['Retail','Management & Entrepreneurship','IT-ITeS (Web Developer)'],'कृषि':['Agriculture (Vocational)','Food Processing']};
+const normSub=x=>String(x||'').trim().toLowerCase();
+const VOC_SET=new Set([...VOC_JR,...VOC_SR].map(normSub));
+const PRAC_SR=new Set(['भौतिक शास्त्र','रसायन शास्त्र','जीव विज्ञान','भूगोल','मनोविज्ञान','गृह विज्ञान','कृषि','जैव प्रौद्योगिकी','कंप्यूटर साइंस','शारीरिक शिक्षा']);
+const PROJ_SR=new Set(['सामान्य हिंदी','अंग्रेजी (सामान्य)','हिंदी साहित्य','संस्कृत','उर्दू','गणित','इतिहास','राजनीति विज्ञान','अर्थशास्त्र','समाजशास्त्र','लेखाशास्त्र','व्यवसाय अध्ययन']);
+const MAIN_JR=new Set(['हिंदी','अंग्रेजी','गणित','विज्ञान','सामाजिक विज्ञान','संस्कृत','उर्दू']);
+/* कक्षा और विषय से पूर्णांक का सुझाव; पता न हो तो null */
+function recMax(cls,sub){
+  const c=+cls,x=String(sub||'').trim();if(!(c>=9&&c<=12)||!x)return null;
+  if(VOC_SET.has(normSub(x)))return{t:'40',p:'50',why:'व्यावसायिक विषय — पिछले अंकों के आधार पर (40+50 या 40+60)। विभाग के आदेश से मिला लें'};
+  if(c<=10)return MAIN_JR.has(x)?{t:'75',p:'25',why:'कक्षा 9–10 मुख्य विषय — वार्षिक पैटर्न'}:null;
+  if(PRAC_SR.has(x))return{t:'70',p:'30',why:'कक्षा 11–12 प्रायोगिक विषय — वार्षिक पैटर्न'};
+  if(PROJ_SR.has(x))return{t:'80',p:'20',why:'कक्षा 11–12 प्रोजेक्ट वाला विषय — वार्षिक पैटर्न'};
+  return null;
+}
+function vocSections(cls,grp,sec){
+  const c=+cls;if(!(c>=9&&c<=12))return'';
+  const all=c>=11?VOC_SR:VOC_JR,first=c>=11?(VOC_STREAM[grp]||[]):[];
+  return (first.length?sec(`⭐ ${esc(grp)} के लिए सुझाए व्यावसायिक विषय`,first):'')+sec('व्यावसायिक विषय (Vocational)',all.filter(x=>!first.includes(x)));
+}
+/* ---- कक्षा और संकाय के अनुसार विषय क्रम ---- */
+const STREAM_SUBJ={'गणित':['गणित','भौतिक शास्त्र','रसायन शास्त्र','कंप्यूटर साइंस'],'जीव विज्ञान':['जीव विज्ञान','भौतिक शास्त्र','रसायन शास्त्र','जैव प्रौद्योगिकी'],'कला':['इतिहास','भूगोल','राजनीति विज्ञान','अर्थशास्त्र','समाजशास्त्र','मनोविज्ञान','हिंदी साहित्य','संस्कृत','दर्शनशास्त्र','गृह विज्ञान','चित्रकला','संगीत'],'वाणिज्य':['लेखाशास्त्र','व्यवसाय अध्ययन','अर्थशास्त्र','व्यावसायिक गणित','उद्यमिता'],'कृषि':['कृषि']};
+const LANG_SR=['सामान्य हिंदी','अंग्रेजी (सामान्य)'];
+/* [{t:शीर्षक,l:विषय}] ऊपर दिखने वाले समूह, और बाकी "अन्य" */
+function subjPlan(cls,grp){
+  const c=+cls,top=[];let rest=[];
+  if(c>=11){
+    const main=STREAM_SUBJ[grp],voc=VOC_STREAM[grp]||[];
+    if(main){
+      top.push({t:`⭐ ${grp} के मुख्य विषय`,l:main},{t:'भाषा (सभी के लिए)',l:LANG_SR},{t:'संबंधित व्यावसायिक विषय',l:voc});
+      rest=[{t:'अन्य विषय',l:SUBJ_SR.filter(x=>!main.includes(x)&&!LANG_SR.includes(x))},{t:'अन्य व्यावसायिक विषय',l:VOC_SR.filter(x=>!voc.includes(x))}];
+    }else top.push({t:'कक्षा 11–12 के विषय',l:SUBJ_SR},{t:'व्यावसायिक विषय',l:VOC_SR});
+  }else if(c>=1&&c<=10){
+    top.push({t:`कक्षा ${c} के विषय`,l:SUBJ_JR});
+    if(c>=9)top.push({t:'व्यावसायिक विषय',l:VOC_JR});
+  }else top.push({t:'विषय',l:[...new Set([...SUBJ_JR,...SUBJ_SR])]});
+  return{top:top.filter(x=>x.l.length),rest:rest.filter(x=>x.l.length)};
+}
+function setSubjList(cls,grp){
+  const p=subjPlan(cls,grp);
+  $('#subjList').innerHTML=[...new Set([...p.top,...p.rest].flatMap(x=>x.l))].map(x=>`<option value="${x}">`).join('');
+}
 const BASIS={tot:'योग (सैद्धांतिक + प्रायोगिक)',t:'केवल सैद्धांतिक',p:'केवल प्रायोगिक'};
 const BASIS_S={tot:'योग',t:'सैद्धांतिक',p:'प्रायोगिक'};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const DEF_SCHOOL='कन्या उच्च माध्यमिक विद्यालय भुआ बिछिया';
-const POSTS=['अतिथि शिक्षक','प्राथमिक शिक्षक','माध्यमिक शिक्षक','उच्चतर माध्यमिक शिक्षक'];
+const POSTS=['अतिथि शिक्षक','प्राथमिक शिक्षक','माध्यमिक शिक्षक','उच्चतर माध्यमिक शिक्षक','व्यावसायिक शिक्षक (Vocational)'];
 const SECS=['A','B','C','D'];
 const STREAMS=[['कला','Arts'],['जीव विज्ञान','Bio'],['गणित','Maths'],['वाणिज्य','Commerce'],['कृषि','Agri']];
 /* ---- प्रशिक्षण डेटा: दूसरे शिक्षकों के पुराने (सैद्धांतिक,प्रायोगिक) अंक — 'विषय|सै.पूर्णांक|प्रा.पूर्णांक' ---- */
@@ -280,7 +331,18 @@ function gradeFor(sh,k,tot,max){
 }
 const clsLabel=sh=>`${sh.cls}${sh.grp?' '+sh.grp:''}${sh.sec?` (${sh.sec})`:''}`;
 const autoName=sh=>`कक्षा ${clsLabel(sh)} – ${sh.subject} – ${examLabel(sh)}`;
-const postOpts=v=>['',...POSTS,...(v&&!POSTS.includes(v)?[v]:[])].map(p=>`<option value="${esc(p)}" ${p===(v||'')?'selected':''}>${p?esc(p):'— पद चुनें —'}</option>`).join('');
+const postOpts=v=>{
+  const own=[...S.sheets.map(x=>x.cfg&&x.cfg.post),S.settings.post,...((S.settings.presets||{}).teachers||[]).map(x=>x.post),v].filter(Boolean);
+  return ['',...new Set([...POSTS,...own])].map(p=>`<option value="${esc(p)}" ${p===(v||'')?'selected':''}>${p?esc(p):'— पद चुनें —'}</option>`).join('')+'<option value="" data-custom="1">✎ अन्य पद — खुद लिखें (Custom)</option>';
+};
+/* "खुद लिखें" चुनने पर नीचे खाना खुलता है; जो लिखा वही चुने हुए विकल्प का मान बनता है */
+document.addEventListener('change',e=>{
+  const s=e.target;if(!s||s.tagName!=='SELECT'||!['wi3','s_post','q_post'].includes(s.id))return;
+  let box=document.getElementById(s.id+'_c');const o=s.options[s.selectedIndex];
+  if(!o.dataset.custom){if(box)box.remove();return}
+  if(!box){box=document.createElement('input');box.type='text';box.id=s.id+'_c';box.maxLength=60;box.placeholder='अपना पद लिखें';box.style.marginTop='6px';s.after(box)}
+  box.value=o.value;box.oninput=()=>{o.value=box.value.trim()};box.focus();
+});
 /* हर जगह दिखने वाला नाम: शीट का नाम + शिक्षक का नाम */
 const fullName=sh=>{const t=cfgOf(sh).evaluator;return t&&!sh.name.includes(t)?`${sh.name} – ${t}`:sh.name};
 const examLabel=sh=>sh.exam==='c'?(sh.examName||''):(EXAMS[sh.exam]||'');
@@ -362,12 +424,19 @@ function sumHTML(sh,edit){
 let HOME=false;
 function goHome(){HOME=true;render();window.scrollTo(0,0)}
 function openSheet(id){S.active=id;HOME=false;save();render();window.scrollTo(0,0)}
+const byTea=()=>S.settings.groupBy==='tea';
+const grpKey=s=>byTea()?(String(cfgOf(s).evaluator||'').trim()||'—'):(String(s.cls).trim()||'—');
+const grpCmp=(a,b)=>byTea()?((a==='—')-(b==='—')||a.localeCompare(b,'hi')):(((+a)||999)-((+b)||999)||a.localeCompare(b,'hi'));
+const grpName=k=>byTea()?(k==='—'?'शिक्षक का नाम नहीं':k):'कक्षा '+k;
+const inGroup=(a,b)=>byTea()?(((+a.cls)||999)-((+b.cls)||999)||sheetOrder(a,b)):sheetOrder(a,b);
+const grpSelect=()=>`<select aria-label="क्रम" title="शीटें किस क्रम में दिखें" onchange="setGroupBy(this.value)" style="max-width:170px"><option value="cls" ${byTea()?'':'selected'}>कक्षा अनुसार</option><option value="tea" ${byTea()?'selected':''}>शिक्षक अनुसार</option></select>`;
+function setGroupBy(v){S.settings.groupBy=v;saveNow();render()}
 function renderBar(){
   const inSheet=!!(S.sheets.length&&!HOME&&cur());
-  const cls=[...new Set(S.sheets.map(s=>String(s.cls).trim()||'—'))].sort((a,b)=>((+a)||999)-((+b)||999)||a.localeCompare(b,'hi'));
-  const opts=cls.map(k=>`<optgroup label="कक्षा ${esc(k)}">${S.sheets.filter(s=>(String(s.cls).trim()||'—')===k).sort(sheetOrder).map(s=>`<option value="${s.id}" ${s.id===S.active?'selected':''}>${esc(fullName(s))}</option>`).join('')}</optgroup>`).join('');
+  const cls=[...new Set(S.sheets.map(grpKey))].sort(grpCmp);
+  const opts=cls.map(k=>`<optgroup label="${esc(grpName(k))}">${S.sheets.filter(s=>grpKey(s)===k).sort(inGroup).map(s=>`<option value="${s.id}" ${s.id===S.active?'selected':''}>${esc(fullName(s))}</option>`).join('')}</optgroup>`).join('');
   $('#bar').innerHTML=`<h1 class="home-link" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()" tabindex="0" role="button" title="होम पेज खोलें">📋 अंकसूची</h1>
-   ${inSheet?`<select id="sel" title="दूसरी शीट चुनें">${opts}</select>`:''}
+   ${inSheet?`${grpSelect()}<select id="sel" title="दूसरी शीट चुनें">${opts}</select>`:''}
    <button class="btn pri" onclick="openWizard()" title="नई अंकसूची शीट बनाएं">＋ नई शीट</button>
    ${inSheet?`<button class="btn" onclick="editSheet()" title="शीट का नाम, कक्षा, विषय, पूर्णांक, विद्यार्थी संख्या आदि सुधारें">✎ बदलें</button>
    <button class="btn" onclick="quickSheet()" title="इसी शीट जैसी नई शीट: बस विषय बताएं">⚡ जल्दी शीट</button>
@@ -405,33 +474,34 @@ function homeHTML(){
     </div>
     <div class="hint">⬇ बैकअप में सभी या चुनी हुई शीटें सेव कर सकते हैं। ⬆ बैकअप खोलने पर तय कर सकते हैं कि कौन सी शीट लानी है और मौजूदा डेटा में जोड़ना है या बदलना है। पुराने वर्ज़न की बैकअप फ़ाइलें भी खुलती हैं।</div>
   </div>
-  ${n?`<h3 style="margin:14px 2px 0">आपकी शीटें (${n})</h3><div class="hbar"><input class="hq" id="hq" type="search" placeholder="🔍 शीट खोजें — विषय, शिक्षक, कक्षा, संकाय…" value="${esc(HQ)}" oninput="HQ=this.value;$('#hlist').innerHTML=homeListHTML()"><button class="btn" onclick="homeAll(1)">▾ सब खोलें</button><button class="btn" onclick="homeAll(0)">▸ सब बंद</button></div><div id="hlist">${homeListHTML()}</div>`:''}`;
+  ${n?`<h3 style="margin:14px 2px 0">आपकी शीटें (${n})</h3><div class="hbar"><input class="hq" id="hq" type="search" placeholder="🔍 शीट खोजें — विषय, शिक्षक, कक्षा, संकाय…" value="${esc(HQ)}" oninput="HQ=this.value;$('#hlist').innerHTML=homeListHTML()">${grpSelect()}<button class="btn" onclick="homeAll(1)">▾ सब खोलें</button><button class="btn" onclick="homeAll(0)">▸ सब बंद</button></div><div id="hlist">${homeListHTML()}</div>`:''}`;
 }
 /* ---- शीटें कक्षा के अनुसार समूहों में (खोलने/बंद करने वाले) ---- */
 let HQ='';
 const HOMEKEY='marksheet.homeopen';
 const homeOpen=()=>{try{return JSON.parse(localStorage.getItem(HOMEKEY))||{}}catch(e){return{}}};
 function setHomeOpen(o){try{localStorage.setItem(HOMEKEY,JSON.stringify(o))}catch(e){}}
+const openKey=k=>byTea()?'t:'+k:k;
 function homeToggle(sm){const d=sm.parentNode,o=homeOpen();o[d.dataset.ck]=d.open?0:1;setHomeOpen(o)}
-function homeAll(v){const o={};S.sheets.forEach(x=>o[String(x.cls).trim()||'—']=v);setHomeOpen(o);$('#hlist').innerHTML=homeListHTML()}
+function homeAll(v){const o=homeOpen();S.sheets.forEach(x=>o[openKey(grpKey(x))]=v);setHomeOpen(o);$('#hlist').innerHTML=homeListHTML()}
 const EXORD={q:0,h:1,a:2};
 function sheetOrder(a,b){return String(a.grp||'').localeCompare(String(b.grp||''),'hi')||String(a.sec||'').localeCompare(String(b.sec||''))||String(a.subject).localeCompare(String(b.subject),'hi')||((EXORD[a.exam]??3)-(EXORD[b.exam]??3))}
 function homeListHTML(){
   const q=HQ.trim().toLowerCase();
   const list=q?S.sheets.filter(s=>[fullName(s),s.subject,clsLabel(s),cfgOf(s).evaluator,title(s)].join(' ').toLowerCase().includes(q)):S.sheets;
   if(!list.length)return '<div class="card empty" style="padding:24px 10px">इस नाम की कोई शीट नहीं मिली</div>';
-  const by=new Map();list.forEach(s=>{const k=String(s.cls).trim()||'—';if(!by.has(k))by.set(k,[]);by.get(k).push(s)});
-  const keys=[...by.keys()].sort((a,b)=>((+a)||999)-((+b)||999)||a.localeCompare(b,'hi'));
-  const open=homeOpen(),ac=cur()?String(cur().cls).trim():null;
+  const by=new Map();list.forEach(s=>{const k=grpKey(s);if(!by.has(k))by.set(k,[]);by.get(k).push(s)});
+  const keys=[...by.keys()].sort(grpCmp);
+  const open=homeOpen(),ac=cur()?grpKey(cur()):null;
   const card=s=>{
     const tot=s.rolls.length,f=Object.values(s.marks||{}).filter(x=>x&&String(x.t||'').trim()!=='').length,pc=tot?Math.min(100,Math.round(f/tot*100)):0,tea=cfgOf(s).evaluator;
     return `<button class="shcard sm ${s.id===S.active?'cur':''}" title="${esc(fullName(s))}" onclick="openSheet('${s.id}')"><b>${esc(s.subject)}</b><small>${esc(clsLabel(s))} · ${esc(examLabel(s))}</small><small>${tea?esc(tea)+' · ':''}${f}/${tot} भरे</small><div class="pbar"><i style="width:${pc}%"></i></div></button>`};
   return keys.map(k=>{
-    const arr=by.get(k).slice().sort(sheetOrder),subs=new Map();
-    arr.forEach(s=>{const g=[s.grp,s.sec&&'सेक्शन '+s.sec].filter(Boolean).join(' · ');if(!subs.has(g))subs.set(g,[]);subs.get(g).push(s)});
-    const isOpen=q?true:(open[k]!==undefined?!!open[k]:ac===k),head=subs.size>1||[...subs.keys()][0];
+    const arr=by.get(k).slice().sort(inGroup),subs=new Map();
+    arr.forEach(s=>{const g=[byTea()&&'कक्षा '+s.cls,s.grp,s.sec&&'सेक्शन '+s.sec].filter(Boolean).join(' · ');if(!subs.has(g))subs.set(g,[]);subs.get(g).push(s)});
+    const isOpen=q?true:(open[openKey(k)]!==undefined?!!open[openKey(k)]:ac===k),head=subs.size>1||[...subs.keys()][0];
     const body=[...subs].map(([g,l])=>`${head?`<div class="sgh">${esc(g||'सामान्य')} <span style="font-weight:400;color:var(--mut)">· ${l.length}</span></div>`:''}<div class="shgrid sm">${l.map(card).join('')}</div>`).join('');
-    return `<details class="cg" data-ck="${esc(k)}" ${isOpen?'open':''}><summary onclick="homeToggle(this)">कक्षा ${esc(k)}<span class="cnt">${arr.length} शीट</span></summary><div class="cgb">${body}</div></details>`;
+    return `<details class="cg" data-ck="${esc(openKey(k))}" ${isOpen?'open':''}><summary onclick="homeToggle(this)">${esc(grpName(k))}<span class="cnt">${arr.length} शीट</span></summary><div class="cgb">${body}</div></details>`;
   }).join('');
 }
 let UNLOCK=false;
@@ -445,7 +515,7 @@ function rowHTML(sh,i){
   const m=sh.marks[i]||{},c=calc(sh,i),af=S.settings.autofill,H=k=>hid(sh,'scr',k);
   const ph=isAbsent(sh,i)?'———':'';
   const inp=(f,v)=>`<input data-f="${f}" ${f==='p'&&sh.sug&&sh.sug[i]?'class="sug" title="सुझाव से भरा — जाँच लें"':''} ${f==='t'||f==='p'?`placeholder="${ph}"`:''} value="${esc(v)}" inputmode="${f==='ac'||f==='rm'?'text':'decimal'}" autocomplete="off">`;
-  return `<tr data-i="${i}">${H('n')?'':`<td>${i+1}</td>`}<td class="roll">${UNLOCK?`<input data-roll="1" class="rl" inputmode="numeric" value="${esc(sh.rolls[i])}">`:esc(sh.rolls[i])}</td>
+  return `<tr data-i="${i}" class="${rowClass(sh,i)}">${H('n')?'':`<td>${i+1}</td>`}<td class="roll">${UNLOCK?`<input data-roll="1" class="rl" inputmode="numeric" value="${esc(sh.rolls[i])}">`:esc(sh.rolls[i])}</td>
   <td>${inp('t',m.t||'')}</td>
   ${H('p')?'':`<td>${+sh.maxP>0?inp('p',m.p||''):(ph?LINE:'—')}</td>`}
   ${H('tot')?'':`<td class="c-tot">${af?(UNLOCK?ovc('tot',c,m):cellTxt(sh,i,c.tot)):inp('tot',m.tot||'')}</td>`}
@@ -464,7 +534,7 @@ function render(){
     <span class="chip">पूर्णांक: सै. ${esc(sh.maxT)} + प्रा. ${esc(sh.maxP)}</span>
     <span class="chip">${sh.rolls.length} विद्यार्थी</span><span class="chip" title="⚙ सेटिंग में बदलें">ग्रेड आधार: A.C–${BASIS_S[cfgOf(sh).gradeBy.ac]||'योग'}, R.MSA–${BASIS_S[cfgOf(sh).gradeBy.rm]||'योग'}</span></div>
     <div class="hint">अंक भरें — Enter दबाने पर नीचे वाली पंक्ति में जाएगा। अनुपस्थित हो तो सैद्धांतिक में <b>A</b> लिखें, या सब अंक भरने के बाद <b>🚫 खाली = अनुपस्थित</b> बटन दबाएँ। डेटा इसी फोन/कंप्यूटर में अपने-आप सेव होता है। Excel से कॉपी किए अंक किसी खाने में <b>Ctrl+V</b> करके चिपका सकते हैं।${UNLOCK?'<br>🔓 <b>खुला है:</b> अनुक्रमांक, योग, शब्द, ग्रेड और गोशवारा बदल सकते हैं (खाली छोड़ने पर फिर ऑटो हो जाएगा)।':'<br>🔒 अनुक्रमांक या ऑटो-फिल वाले खाने बदलने हों तो ऊपर ताले वाला बटन दबाएँ।'}</div>${toolsHTML()}</div>
-   ${sugBar(sh)}<div class="tw"><table class="t"><thead>${theadHTML(sh)}</thead>
+   ${sugBar(sh)}${graceBar(sh)}<div class="tw"><table class="t"><thead>${theadHTML(sh)}</thead>
    <tbody id="tb">${sh.rolls.map((_,i)=>rowHTML(sh,i)).join('')}</tbody></table></div>
    ${(hid(sh,'scr','sa')&&hid(sh,'scr','sr'))?'':'<h3 style="margin:16px 2px 6px">गोशवारा</h3>'}<div class="sumbox" id="sumBox">${sumHTML(sh,true)}</div>`;
   sh.rolls.forEach((_,i)=>{const tr=document.querySelector(`#tb tr[data-i="${i}"]`);tr.querySelectorAll('input[data-f]').forEach(x=>flag(x,sh))});
@@ -491,10 +561,13 @@ document.addEventListener('input',e=>{
   if(t.dataset.f){
     const tr=t.closest('tr'),i=+tr.dataset.i;
     (sh.marks[i]=sh.marks[i]||{})[t.dataset.f]=t.value;
+    if((t.dataset.f==='t'||t.dataset.f==='p')&&sh.grace)delete sh.grace[i];
+    if(t.dataset.f==='p'){sh.noAuto=sh.noAuto||{};if(t.value.trim()==='')sh.noAuto[i]=1;else delete sh.noAuto[i];if(sh.autoP)delete sh.autoP[i]}
     if(t.dataset.f==='p'&&sh.sug&&sh.sug[i]){delete sh.sug[i];if(sh.sugOld)delete sh.sugOld[i];t.classList.remove('sug');t.removeAttribute('title');const sb=$('#sugBar');if(sb)sb.outerHTML=sugBar(sh)}
     flag(t,sh);
     refreshRow(tr,sh,i,t);
     if(S.settings.autofill)$('#sumBox').innerHTML=sumHTML(sh,true);
+    if(t.dataset.f==='t')showAuto(sh,autoPractical(sh,i));
     save();
   }else if(t.dataset.roll){
     sh.rolls[+t.closest('tr').dataset.i]=t.value.trim();save();
@@ -512,6 +585,8 @@ document.addEventListener('input',e=>{
     save();
   }
 });
+document.addEventListener('input',e=>{const d=e.target.dataset||{};if(d.f||d.ov)refreshGrace()});
+document.addEventListener('change',e=>{if((e.target.dataset||{}).f==='p')refreshGrace()});
 document.addEventListener('keydown',e=>{
   const d=e.target.dataset||{},sel=d.f?`[data-f="${d.f}"]`:d.ov?`[data-ov="${d.ov}"]`:d.roll?'[data-roll]':null;
   if(!sel||!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
@@ -532,8 +607,9 @@ function applyGrid(sh,r0,k0,grid){
   const keys=colKeys(sh);let rows=0,cells=0;
   grid.forEach((row,ri)=>{
     const i=r0+ri;if(i>=sh.rolls.length)return;rows++;
-    row.forEach((v,ci)=>{const key=keys[k0+ci];if(!key)return;(sh.marks[i]=sh.marks[i]||{})[key]=v;cells++});
+    row.forEach((v,ci)=>{const key=keys[k0+ci];if(!key)return;(sh.marks[i]=sh.marks[i]||{})[key]=v;cells++;if((key==='t'||key==='p')&&sh.grace)delete sh.grace[i];if(key==='p'){for(const k of['sug','sugOld','autoP','noAuto'])if(sh[k])delete sh[k][i]}});
   });
+  autoPractical(sh,null);
   return{rows,cells,skipped:grid.length-rows};
 }
 function pasteMsg(r){return `✔ ${r.rows} पंक्तियाँ चिपकीं (${r.cells} खाने)`+(r.skipped?` — ${r.skipped} अतिरिक्त पंक्तियाँ छोड़ दी गईं`:'')}
@@ -566,11 +642,11 @@ function trainSet(){
 const numV=v=>{v=String(v??'').trim();return v!==''&&!isNaN(Number(v))};
 function sugPairs(sh){
   /* A = इसी विषय + इसी पूर्णांक के जोड़े (इस शीट के भरे अंक 6 गुना वज़न), B = इसी पूर्णांक के सभी विषय, C = सब (प्रतिशत में बदलकर) */
-  const sub=String(sh.subject).trim(),mt=+sh.maxT,mp=+sh.maxP,A=[],B=[],C=[];let own=0;
-  const add=(q,x)=>{const o={tf:q.tf,pf:q.pf,w:x},c=q.mt===mt&&q.mp===mp;C.push(o);if(c){B.push(o);if(q.sub===sub)A.push(o)}};
+  const sub=normSub(sh.subject),mt=+sh.maxT,mp=+sh.maxP,A=[],B=[],C=[];let own=0;
+  const add=(q,x)=>{const o={tf:q.tf,pf:q.pf,w:x},c=q.mt===mt&&q.mp===mp;C.push(o);if(c){B.push(o);if(normSub(q.sub)===sub)A.push(o)}};
   trainSet().forEach(q=>add(q,1));
   S.sheets.forEach(x=>{if(!(+x.maxP>0)||!(+x.maxT>0))return;const same=x===sh;
-    Object.values(x.marks||{}).forEach(m=>{if(!m||!numV(m.t)||!numV(m.p)||!(+m.p>0))return;
+    Object.entries(x.marks||{}).forEach(([i,m])=>{if((x.sug||{})[i]||(x.grace||{})[i]||!m||!numV(m.t)||!numV(m.p)||!(+m.p>0))return;
       const q={sub:String(x.subject).trim(),mt:+x.maxT,mp:+x.maxP,tf:+m.t/+x.maxT,pf:+m.p/+x.maxP};
       if(q.tf<0||q.tf>1||q.pf>1)return;
       add(q,same?6:1);if(same)own++})});
@@ -587,12 +663,168 @@ function sugPredict(M,maxT,maxP,t){
   }
   const all=M.tiers[2];let sw=0,sp=0;all.forEach(q=>{sw+=q.w;sp+=q.w*q.pf});return sw?fin(sp/sw):0;
 }
+/* ---- बिना बटन प्रायोगिक अंक: इसी शीट में हाथ से भरे अंकों के आधार पर ---- */
+const AUTO_MIN=3;
+const autoOn=()=>S.settings.autoP!==false;
+function ownPairs(sh){
+  const o=[];sh.rolls.forEach((_,i)=>{const m=sh.marks[i]||{};
+    if((sh.sug||{})[i]||(sh.grace||{})[i]||!numV(m.t)||!numV(m.p))return;
+    const t=+m.t,p=+m.p;if(t>=0&&t<=+sh.maxT&&p>0&&p<=+sh.maxP)o.push({i,t,p})});
+  return o;
+}
+/* वही सैद्धांतिक अंक ऊपर हो तो वही प्रायोगिक; नहीं तो आस-पास के दो अंकों के बीच का */
+function likeAbove(o,i,t){
+  const same=o.filter(x=>x.t===t);
+  if(same.length){const up=same.filter(x=>x.i<i);return (up.length?up[up.length-1]:same[0]).p}
+  const avg=v=>{const l=o.filter(x=>x.t===v);return l.reduce((a,x)=>a+x.p,0)/l.length};
+  const lo=o.filter(x=>x.t<t).map(x=>x.t),hi=o.filter(x=>x.t>t).map(x=>x.t);
+  const a=lo.length?Math.max(...lo):null,b=hi.length?Math.min(...hi):null;
+  if(a===null)return Math.round(avg(b));
+  if(b===null)return Math.round(avg(a));
+  return Math.round(avg(a)+(avg(b)-avg(a))*(t-a)/(b-a));
+}
+/* only=null हो तो सभी पंक्तियाँ; हाथ से भरा अंक कभी नहीं बदलता */
+function autoPractical(sh,only){
+  if(!sh||!autoOn()||!(+sh.maxP>0)||!(+sh.maxT>0)||hid(sh,'scr','p'))return[];
+  sh.sug=sh.sug||{};sh.sugOld=sh.sugOld||{};sh.autoP=sh.autoP||{};sh.noAuto=sh.noAuto||{};
+  const o=ownPairs(sh),done=[];
+  (only===null?sh.rolls.map((_,i)=>i):[only]).forEach(i=>{
+    const m=sh.marks[i];if(!m||sh.noAuto[i])return;
+    const mine=sh.autoP[i]&&sh.sug[i],p=String(m.p??'').trim();
+    if(p!==''&&!mine)return;
+    const ok=numV(m.t)&&+m.t>=0&&+m.t<=+sh.maxT&&o.length>=AUTO_MIN;
+    if(!ok){if(mine){m.p='';delete sh.sug[i];delete sh.sugOld[i];delete sh.autoP[i];done.push(i)}return}
+    const v=String(likeAbove(o,i,+m.t));
+    if(m.p===v&&mine)return;
+    m.p=v;sh.sug[i]=1;sh.autoP[i]=1;sh.sugOld[i]='';done.push(i);
+  });
+  return done;
+}
+function showAuto(sh,list){
+  if(!list.length)return;
+  list.forEach(i=>{const tr=document.querySelector(`#tb tr[data-i="${i}"]`);if(!tr)return;
+    const x=tr.querySelector('input[data-f="p"]');
+    if(x){x.value=sh.marks[i].p;const on=!!sh.sug[i];x.classList.toggle('sug',on);on?x.title='अपने-आप भरा — जाँच लें':x.removeAttribute('title');flag(x,sh)}
+    refreshRow(tr,sh,i)});
+  const sb=$('#sugBar');if(sb)sb.outerHTML=sugBar(sh);
+  if(S.settings.autofill)$('#sumBox').innerHTML=sumHTML(sh,true);
+}
+function setAutoP(v){
+  S.settings.autoP=v;const sh=cur();const n=v?autoPractical(sh,null).length:0;
+  saveNow();render();toast(v?(n?`⚡ ${n} प्रायोगिक अंक अपने-आप भरे — जाँच लें`:`⚡ चालू — पहले ${AUTO_MIN} प्रायोगिक अंक खुद भरें`):'अपने-आप प्रायोगिक बंद');
+}
+document.addEventListener('change',e=>{
+  const sh=cur();if(!sh||!e.target.dataset||e.target.dataset.f!=='p')return;
+  const list=autoPractical(sh,null);if(list.length){showAuto(sh,list);save()}
+});
+/* ================= पास के क़रीब / A.C–R.MSA अंतर / ग्रेस अंक ================= */
+const graceOpt=()=>Object.assign({near:5,diff:2},S.settings.grace||{});
+const failG=(k,g)=>gradeList(k).some(x=>x.g===g&&x.fail);
+const gKeys=sh=>['ac','rm'].filter(k=>!(hid(sh,'scr',k)&&hid(sh,'prt',k)));
+const kName={ac:'A.C',rm:'R.MSA'};
+/* पास होने के न्यूनतम अंक = सबसे नीचे वाली पास ग्रेड की सीमा */
+function passMin(sh,k,max){const L=gradeList(k),r=gtRow(sh,k,max);let v=0;L.forEach((x,j)=>{if(!x.fail)v=r[j]});return v}
+/* ks में दी गई ग्रेड पास करने के लिए कम से कम कितने अंक, किस खाने में */
+function gracePlan(sh,i,ks,extra){
+  const m=sh.marks[i],mt=+sh.maxT||0,mp=+sh.maxP||0;
+  const t0=+m.t,p0=+(m.p||0);let t=t0,p=p0;
+  const basis=k=>{const b=(cfgOf(sh).gradeBy||{})[k]||'tot';return b==='p'&&!(mp>0)?'tot':b};
+  const addT=n=>{const a=Math.min(n,mt-t);t+=a;return n-a},addP=n=>{const a=Math.min(n,mp-p);p+=a;return n-a};
+  for(const k of[...ks].sort((a,b)=>(basis(a)==='tot')-(basis(b)==='tot'))){
+    const b=basis(k),v=b==='t'?t:b==='p'?p:t+p,max=b==='t'?mt:b==='p'?mp:mt+mp;
+    let need=Math.ceil(passMin(sh,k,max)-v-1e-9);if(need<=0)continue;
+    if(b==='t')addT(need);else if(b==='p')addP(need);else{need=addT(need);if(need>0)addP(need)}
+  }
+  const need=Math.round((t-t0+p-p0)*100)/100;
+  if(extra&&need>0){const b=ks.every(k=>basis(k)==='p')?addP:addT;b(extra)}
+  return{t,p,need,add:Math.round((t-t0+p-p0)*100)/100};
+}
+/* पंक्ति की स्थिति: null = जाँच लागू नहीं (खाली, अनुपस्थित, गलत या हाथ से बदली ग्रेड) */
+function graceInfo(sh,i){
+  if(!S.settings.autofill||isAbsent(sh,i))return null;
+  const m=sh.marks[i]||{},ov=m.ov||{},mp=+sh.maxP||0;
+  if(!numV(m.t)||(mp>0&&!numV(m.p))||ov.ac!==undefined||ov.rm!==undefined||ov.tot!==undefined)return null;
+  if(+m.t<0||+m.t>+sh.maxT||(mp>0&&(+m.p<0||+m.p>mp)))return null;
+  const ks=gKeys(sh),c=calc(sh,i),fail=ks.filter(k=>failG(k,c[k]));
+  if(!fail.length)return null;
+  const need=gracePlan(sh,i,fail).need,o=graceOpt();
+  const diff=ks.length===2&&fail.length===1;
+  return{i,c,fail,need,diff,near:need>0&&need<=o.near,diffOk:diff&&need>0&&need<=o.diff};
+}
+function graceLists(sh){
+  const all=sh.rolls.map((_,i)=>graceInfo(sh,i)).filter(Boolean);
+  return{near:all.filter(x=>x.near&&!x.diff),diff:all.filter(x=>x.diff)};
+}
+function rowClass(sh,i){
+  if((sh.grace||{})[i])return'g-done';
+  const x=graceInfo(sh,i);return!x?'':x.diff?'g-diff':x.near?'g-near':'';
+}
+function graceBar(sh){
+  if(!S.settings.autofill)return'<div id="graceBar"></div>';
+  const L=graceLists(sh),done=Object.keys(sh.grace||{}).length,ks=gKeys(sh);
+  const f={ac:0,rm:0};sh.rolls.forEach((_,i)=>{const c=calc(sh,i);ks.forEach(k=>{if(failG(k,c[k]))f[k]++})});
+  const unequal=ks.length===2&&(f.ac!==f.rm||L.diff.length>0);
+  if(!L.near.length&&!unequal&&!done)return'<div id="graceBar"></div>';
+  return `<div class="gbar" id="graceBar">
+   ${unequal?`<div class="gl g-diff"><span>⚠ फेल विद्यार्थी: <b>A.C ${f.ac}</b> · <b>R.MSA ${f.rm}</b> — <b>${L.diff.length}</b> विद्यार्थी सिर्फ़ एक में फेल</span><button class="btn" onclick="openGrace('diff')">देखें / बराबर करें</button></div>`:''}
+   ${L.near.length?`<div class="gl g-near"><span>🟡 <b>${L.near.length}</b> विद्यार्थी पास होने से 1–${graceOpt().near} अंक दूर</span><button class="btn" onclick="openGrace('near')">देखें / पास करें</button></div>`:''}
+   ${done?`<div class="gl g-done"><span>🟢 <b>${done}</b> विद्यार्थियों को ग्रेस अंक दिए गए</span><span><button class="btn" onclick="copyGrace()">📋 सूची कॉपी</button> <button class="btn del" onclick="undoGrace()">↶ मूल अंक लौटाएँ</button></span></div>`:''}</div>`;
+}
+function refreshGrace(){
+  const sh=cur();if(!sh)return;
+  document.querySelectorAll('#tb tr[data-i]').forEach(tr=>tr.className=rowClass(sh,+tr.dataset.i));
+  const b=$('#graceBar');if(b)b.outerHTML=graceBar(sh);
+}
+let GR=null;
+function openGrace(mode,rnd){
+  const sh=cur();if(!sh)return;const o=graceOpt();
+  rnd=mode==='near'&&(rnd===undefined?true:rnd);
+  const list=graceLists(sh)[mode];
+  const rows=list.map(x=>{
+    const ok=mode==='near'?x.near:x.diffOk;
+    const pl=gracePlan(sh,x.i,x.fail,rnd&&ok?Math.floor(Math.random()*3):0),m=sh.marks[x.i];
+    return{i:x.i,x,ok:ok&&pl.need>0,pl,m,sug:!!(sh.sug||{})[x.i]}});
+  GR={id:sh.id,mode,rows};
+  const mp=+sh.maxP>0,mk=(t,p)=>mp?`${fmt(+t)}+${fmt(+p||0)}`:fmt(+t);
+  openModal(`<h2>${mode==='near'?'🟡 पास होने के क़रीब विद्यार्थी':'⚠ A.C और R.MSA में अंतर'}</h2>
+   <div class="row2" style="align-items:end"><div><label>अधिकतम कितने अंक तक</label><select onchange="setGraceLimit('${mode}',this.value)">${[1,2,3,4,5].map(n=>`<option ${o[mode]===n?'selected':''}>${n}</option>`).join('')}</select></div>
+   ${mode==='near'?`<div><label>कितने अंक दें</label><select onchange="openGrace('near',this.value==='r')"><option value="r" ${rnd?'selected':''}>रैंडम (पास अंक से 0–2 ऊपर तक)</option><option value="m" ${rnd?'':'selected'}>सिर्फ़ ज़रूरी अंक</option></select></div>`:'<div class="hint">जिसमें फेल है उसमें पास कराने लायक अंक जुड़ेंगे।</div>'}</div>
+   ${rows.length?`<div style="max-height:48vh;overflow:auto"><table class="s" style="margin-top:8px"><thead><tr><th>✔</th><th>क्र.</th><th>अनुक्रमांक</th><th>अभी${mp?' (सै.+प्रा.)':''}</th><th>फेल</th><th>जुड़ेंगे</th><th>नए अंक</th></tr></thead><tbody>
+   ${rows.map((r,n)=>`<tr><td><input type="checkbox" class="gr_ck" value="${n}" ${r.ok&&!r.sug?'checked':''} ${r.ok?'':'disabled'}></td><td>${r.i+1}</td><td>${esc(sh.rolls[r.i])}</td><td>${mk(r.m.t,r.m.p)}</td><td>${r.x.fail.map(k=>kName[k]).join(', ')}</td><td>${r.ok?'+'+fmt(r.pl.add):`सीमा से ज़्यादा (${fmt(r.x.need)})`}${r.sug?'<br><small>⚠ प्रायोगिक अभी जाँचा नहीं</small>':''}</td><td>${r.ok?mk(r.pl.t,r.pl.p):'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="hint">इस सीमा में कोई विद्यार्थी नहीं है।</div>'}
+   <div class="hint">ग्रेस अंक तभी दें जब आपके स्कूल/विभाग के नियम इसकी अनुमति देते हों। मूल अंक सुरक्षित रहते हैं।</div>
+   <div class="foot"><button class="btn" onclick="closeModal()">नहीं</button>${rows.some(r=>r.ok)?'<button class="btn pri" onclick="applyGrace()">✔ हाँ, इन्हें पास करें</button>':''}</div>`,'wide');
+}
+function setGraceLimit(mode,v){S.settings.grace=Object.assign(graceOpt(),{[mode]:+v});saveNow();refreshGrace();openGrace(mode)}
+function applyGrace(){
+  const sh=cur();if(!sh||!GR||GR.id!==sh.id)return;
+  const pick=[...document.querySelectorAll('.gr_ck:checked')].map(x=>GR.rows[+x.value]);
+  if(!pick.length)return toast('कम से कम एक विद्यार्थी चुनें');
+  sh.grace=sh.grace||{};sh.noAuto=sh.noAuto||{};
+  pick.forEach(r=>{
+    const m=sh.marks[r.i],old=sh.grace[r.i],g={t:old?old.t:m.t,p:old?old.p:(m.p||'')};
+    if(r.pl.t!==+m.t)m.t=fmt(r.pl.t);
+    if(r.pl.p!==+(m.p||0))m.p=fmt(r.pl.p);
+    g.nt=m.t;g.np=m.p||'';sh.grace[r.i]=g;
+    sh.noAuto[r.i]=1;if(sh.autoP)delete sh.autoP[r.i];
+  });
+  GR=null;saveNow();closeModal();render();toast(`✔ ${pick.length} विद्यार्थी पास किए गए`);
+}
+function undoGrace(){
+  const sh=cur();if(!sh||!confirm('ग्रेस अंक हटाकर मूल अंक लौटाएँ?'))return;let n=0;
+  Object.entries(sh.grace||{}).forEach(([i,g])=>{const m=sh.marks[i];if(!m)return;m.t=g.t;m.p=g.p;if(sh.noAuto)delete sh.noAuto[i];n++});
+  sh.grace={};saveNow();render();toast(`↶ ${n} विद्यार्थियों के मूल अंक लौटाए`);
+}
+function copyGrace(){
+  const sh=cur(),rows=Object.entries(sh.grace||{}).map(([i,g])=>[+i+1,sh.rolls[i],g.t,g.p,g.nt,g.np,fmt((+g.nt)+(+g.np||0)-(+g.t)-(+g.p||0))]);
+  copyText([['क्र.','अनुक्रमांक','मूल सै.','मूल प्रा.','नया सै.','नया प्रा.','ग्रेस'],...rows].map(r=>r.join('\t')).join('\n'));
+}
 const sugCount=sh=>Object.keys(sh.sug||{}).length;
 function sugBar(sh){const n=sugCount(sh);
   return n?`<div class="sugbar" id="sugBar">💡 <span><b>${n}</b> प्रायोगिक अंक सुझाव से भरे हैं (नीले रंग में) — जाँचकर जो ठीक न लगें उन्हें बदलें।</span><span class="sp"></span><button class="btn" onclick="sugKeep()">✔ सब ठीक हैं</button><button class="btn del" onclick="sugUndo()">↶ पूर्ववत</button></div>`:'<div id="sugBar"></div>'}
 function sugKeep(){const sh=cur();sh.sug={};sh.sugOld={};saveNow();render();toast('सुझाव स्वीकार किए गए')}
 function sugUndo(){const sh=cur();let n=0;
-  Object.keys(sh.sug||{}).forEach(i=>{const m=sh.marks[i];if(m){m.p=(sh.sugOld||{})[i]||'';n++}});
+  Object.keys(sh.sug||{}).forEach(i=>{const m=sh.marks[i];if(m){m.p=(sh.sugOld||{})[i]||'';(sh.noAuto=sh.noAuto||{})[i]=1;n++}});
+  sh.autoP={};
   sh.sug={};sh.sugOld={};saveNow();render();toast(`↶ ${n} सुझाव हटाए गए`)}
 function sugCands(sh,all){return sh.rolls.map((_,i)=>i).filter(i=>{const m=sh.marks[i]||{};return numV(m.t)&&(all||String(m.p||'').trim()==='')})}
 function openSug(){
@@ -612,7 +844,7 @@ function doSug(){
   const sh=cur(),mode=(document.querySelector('input[name=smode]:checked')||{}).value||'empty',M=sugPairs(sh),list=sugCands(sh,mode==='all');
   if(!list.length)return toast('भरने के लिए कोई पंक्ति नहीं');
   sh.sug=sh.sug||{};sh.sugOld=sh.sugOld||{};
-  list.forEach(i=>{const m=(sh.marks[i]=sh.marks[i]||{});if(!sh.sug[i])sh.sugOld[i]=m.p||'';m.p=String(sugPredict(M,+sh.maxT,+sh.maxP,+m.t));sh.sug[i]=1});
+  list.forEach(i=>{const m=(sh.marks[i]=sh.marks[i]||{});if(!sh.sug[i])sh.sugOld[i]=m.p||'';m.p=String(sugPredict(M,+sh.maxT,+sh.maxP,+m.t));sh.sug[i]=1;if(sh.autoP)delete sh.autoP[i];if(sh.noAuto)delete sh.noAuto[i]});
   saveNow();closeModal();render();toast(`💡 ${list.length} प्रायोगिक अंक सुझाए गए — जाँच लें`);
 }
 function toolsHTML(){
@@ -620,7 +852,7 @@ function toolsHTML(){
   return `<div class="tools">
     <button class="btn" onclick="copyTable()" title="पूरी सारणी कॉपी करें, फिर Excel/Sheets में Ctrl+V करें">📋 सारणी कॉपी (Excel के लिए)</button>
     <button class="btn ${absOn(sh)?'on':''}" onclick="toggleBlankAbsent()" title="एक बार दबाएँ: खाली पंक्तियाँ अनुपस्थित; दोबारा दबाएँ: फिर खाली">${absOn(sh)?'↩ अनुपस्थित हटाएँ (फिर खाली)':'🚫 खाली = अनुपस्थित'}</button>
-    ${+sh.maxP>0?`<button class="btn ${sugCount(sh)?'on':''}" onclick="openSug()" title="सैद्धांतिक अंकों के हिसाब से प्रायोगिक/प्रोजेक्ट अंक का सुझाव (पुराने डेटा से सीखा हुआ)">💡 प्रायोगिक सुझाव</button>`:''}
+    ${+sh.maxP>0?`<button class="btn ${sugCount(sh)?'on':''}" onclick="openSug()" title="सैद्धांतिक अंकों के हिसाब से प्रायोगिक/प्रोजेक्ट अंक का सुझाव (पुराने डेटा से सीखा हुआ)">💡 प्रायोगिक सुझाव</button><label class="sw" style="color:var(--ink)" title="पहले 3 प्रायोगिक अंक खुद भरें; बाकी उन्हीं के आधार पर अपने-आप भरेंगे"><input type="checkbox" ${autoOn()?'checked':''} onchange="setAutoP(this.checked)"> ⚡ प्रायोगिक अपने-आप</label>`:''}
     <button class="btn" onclick="openResult()" title="इस कक्षा के सभी विषयों का जुड़ा हुआ परिणाम">📊 कक्षा परिणाम</button>
     <button class="btn" onclick="openPaste()" title="Excel से कॉपी किए अंक यहाँ चिपकाएँ">📥 Excel से अंक चिपकाएँ</button>
     <button class="btn ${n?'on':''}" onclick="openCols()" title="स्क्रीन या प्रिंट/PDF से कोई कॉलम छिपाएँ">👁 कॉलम${n?` (${n} छिपे)`:''}</button></div>`;
@@ -659,7 +891,7 @@ function markBlankAbsent(){
   sh.absUndo=sh.absUndo||[];
   list.forEach(i=>{const m=(sh.marks[i]=sh.marks[i]||{}),u={i,set:[]};m.t='A';if(!S.settings.autofill)for(const k of['ac','rm'])if(!m[k]){m[k]='Abst';u.set.push(k)}
     sh.absUndo=sh.absUndo.filter(x=>x.i!==i);sh.absUndo.push(u)});
-  saveNow();render();toast(`✔ ${list.length} विद्यार्थी अनुपस्थित किए गए`);
+  autoPractical(sh,null);saveNow();render();toast(`✔ ${list.length} विद्यार्थी अनुपस्थित किए गए`);
 }
 /* सिर्फ़ बटन से भरे गए A हटाओ; हाथ से लिखे या बाद में बदले खाने वैसे ही रहें */
 function undoBlankAbsent(){
@@ -717,7 +949,7 @@ function rollList(cls,sec,grp){/* इसी कक्षा-सेक्शन �
   return[...o.values()].map(x=>({...x,rank:rank(x)})).sort((a,b)=>b.rank-a.rank).slice(0,5);
 }
 function useRoll(i){const x=W.rolls[i];W.d.first=String(x.first);W.d.n=String(x.n);$('#wi').value=W.d.first;document.querySelectorAll('.opt.rr').forEach((b,j)=>b.classList.toggle('sel',i===j))}
-function useTeacher(i){const x=W.teachers[i];$('#wi2').value=x.name;$('#wi3').innerHTML=postOpts(x.post)}
+function useTeacher(i){const x=W.teachers[i];$('#wi2').value=x.name;$('#wi3').innerHTML=postOpts(x.post);$('#wi3_c')?.remove()}
 function useSchool(i){$('#wi').value=W.schools[i]}
 function subTop(){const v=$('#wi').value.trim(),b=$('#subTop');if(b){b.style.display=v?'':'none';b.textContent=`✔ ${v} — आगे →`}}
 function presetHTML(){
@@ -751,14 +983,19 @@ function wizard(){
     <div class="opts">${SECS.map(c=>`<button class="opt sec ${d.sec===c?'sel':''}" onclick="pickSec(this,'${c}')">${c}</button>`).join('')}</div>
     <input type="text" id="wsec" maxlength="20" placeholder="या सेक्शन खुद लिखें" value="${esc(d.sec)}">`;
   }else if(s===1){
-    const sr=+d.cls>=11,sec=(t,l)=>`<div class="hint" style="margin:10px 0 5px;font-weight:600">${t}</div><div class="opts sub">${l.map(c=>`<button class="opt ${d.subject==c?'sel':''}" onclick="pickSub(this,'${c}')">${c}</button>`).join('')}</div>`;
-    const A=sec('कक्षा 11–12 (म.प्र. बोर्ड)',SUBJ_SR),B=sec('कक्षा 1–10',SUBJ_JR);
-    body=`<button class="btn pri" id="subTop" onclick="wNext()" style="position:sticky;top:0;z-index:3;width:100%;white-space:normal;${d.subject?'':'display:none'}">✔ ${esc(d.subject)} — आगे →</button><div class="q">2. कौन सा विषय?</div><input type="text" id="wi" list="subjList" oninput="subTop()" placeholder="सूची से चुनें या खुद लिखें" value="${esc(d.subject)}">${sr?A+B:B+A}`;
+    const sec=x=>`<div class="hint" style="margin:10px 0 5px;font-weight:600">${esc(x.t)}</div><div class="opts sub">${x.l.map(c=>`<button class="opt ${d.subject==c?'sel':''}" onclick="pickSub(this,'${c}')">${c}</button>`).join('')}</div>`;
+    const P=subjPlan(d.cls,d.grp),inRest=P.rest.some(x=>x.l.includes(d.subject));
+    setSubjList(d.cls,d.grp);
+    const more=P.rest.length?`<details ${inRest?'open':''} style="margin-top:14px"><summary style="cursor:pointer;color:var(--pri);font-weight:600">बाकी सभी विषय दिखाएँ</summary>${P.rest.map(sec).join('')}</details>`:'';
+    const tip=+d.cls>=11&&!STREAM_SUBJ[d.grp]?'<div class="hint">संकाय के हिसाब से विषय ऊपर देखने के लिए ← पीछे जाकर संकाय चुनें।</div>':'';
+    body=`<button class="btn pri" id="subTop" onclick="wNext()" style="position:sticky;top:0;z-index:3;width:100%;white-space:normal;${d.subject?'':'display:none'}">✔ ${esc(d.subject)} — आगे →</button><div class="q">2. कौन सा विषय? <small>(कक्षा ${esc(d.cls)}${d.grp?' · '+esc(d.grp):''})</small></div><input type="text" id="wi" list="subjList" oninput="subTop()" placeholder="सूची से चुनें या खुद लिखें" value="${esc(d.subject)}">${tip}${P.top.map(sec).join('')}${more}`;
   }else if(s===2){
     body=`<div class="q">3. कौन सी परीक्षा?</div><div class="opts c1">${Object.entries(EXAMS).map(([k,v])=>`<button class="opt ${d.exam===k?'sel':''}" onclick="W.d.exam='${k}';W.step++;wizard()">${v}</button>`).join('')}<button class="opt ${d.exam==='c'?'sel':''}" onclick="W.d.exam='c';wizard()">✎ अन्य — अपना नाम लिखें</button></div>${d.exam==='c'?`<input type="text" id="wi" placeholder="जैसे: मासिक टेस्ट, पूर्व-बोर्ड" value="${esc(d.examName||'')}">`:''}`;
   }else if(s===3){
-    body=`<div class="q">4. पूर्णांक (कुल अंक) कितना है?</div>
-    <div class="opts" style="grid-template-columns:1fr 1fr">${[['100','0'],['80','20'],['70','30'],['50','0']].map(([a,b])=>`<button class="opt" onclick="W.d.maxT='${a}';W.d.maxP='${b}';wizard()">${a} + ${b}</button>`).join('')}</div>
+    const rec=recMax(d.cls,d.subject);
+    if(rec&&!d.maxManual){d.maxT=rec.t;d.maxP=rec.p}
+    body=`${rec?`<div class="hint" style="font-weight:600">⭐ सुझाया: ${rec.t} + ${rec.p} — ${rec.why}${d.maxManual?'':' (अपने-आप भरा)'}${d.exam==='a'?'':'। इस परीक्षा के अंक अलग हों तो बदलें'}</div>`:''}<div class="q">4. पूर्णांक (कुल अंक) कितना है?</div>
+    <div class="opts" style="grid-template-columns:1fr 1fr">${[['100','0'],['80','20'],['75','25'],['70','30'],['40','50'],['40','60'],['50','0']].map(([a,b])=>`<button class="opt" onclick="W.d.maxT='${a}';W.d.maxP='${b}';W.d.maxManual=true;wizard()">${a} + ${b}</button>`).join('')}</div>
     <div class="row2"><div><label>सैद्धांतिक</label><input type="number" id="wi" value="${esc(d.maxT)}"></div><div><label>प्रायोगिक/प्रोजेक्ट (नहीं है तो 0)</label><input type="number" id="wi2" value="${esc(d.maxP)}"></div></div>`;
   }else if(s===4){
     W.rolls=rollList(d.cls,d.sec,d.grp);
@@ -800,7 +1037,7 @@ function wRead(){
   if(s===0||s===1){W.d[s===0?'cls':'subject']=(v||'').trim()}
   if(s===0){W.d.sec=$('#wsec').value.trim();W.d.grp=+W.d.cls>=11?$('#wgrp').value.trim():''}
   if(s===7){W.d.school=(v||'').trim();W.d.teacher=$('#wi2').value.trim();W.d.post=$('#wi3').value;W.d.setDef=$('#wdef').checked}
-  if(s===3){W.d.maxT=v;W.d.maxP=($('#wi2')||{}).value||'0'}
+  if(s===3){const p=($('#wi2')||{}).value||'0';if(v!==W.d.maxT||p!==W.d.maxP)W.d.maxManual=true;W.d.maxT=v;W.d.maxP=p}
   if(s===2&&W.d.exam==='c')W.d.examName=(v||'').trim();
   if(s===4)W.d.first=(v||'').trim();
   if(s===5)W.d.n=v;
@@ -829,7 +1066,7 @@ function wNext(){
 
 /* ---- शीट बदलें / कॉपी / हटाएं ---- */
 function editSheet(){
-  const sh=cur();
+  const sh=cur();setSubjList(sh.cls,sh.grp);
   openModal(`<h2>शीट की जानकारी बदलें</h2>
   <label>शीट / फ़ाइल का नाम</label><div style="display:flex;gap:6px"><input type="text" id="e_name" value="${esc(sh.name)}" style="flex:1;width:auto"><button type="button" class="btn" onclick="autoNameFill()" title="कक्षा-संकाय-सेक्शन, विषय और परीक्षा से नाम अपने-आप बनाएँ">↻ अपने-आप</button></div>
   <div class="row2"><div><label>कक्षा</label><input type="text" id="e_cls" value="${esc(sh.cls)}"></div><div><label>सेक्शन</label><input type="text" id="e_sec" maxlength="20" value="${esc(sh.sec||'')}"></div></div>
@@ -856,11 +1093,13 @@ function saveEdit(){
 /* ---- जल्दी नई शीट: पिछली शीट जैसी, बस विषय बताना है ---- */
 let QS=null;
 function quickSheet(){
-  QS=HOME||!cur()?S.sheets[S.sheets.length-1]:cur();if(!QS)return;
+  QS=HOME||!cur()?S.sheets[S.sheets.length-1]:cur();if(!QS)return;setSubjList(QS.cls,QS.grp);
   const c=cfgOf(QS),f=(id,l,v,t)=>`<div><label>${l}</label><input type="${t||'text'}" id="${id}" value="${esc(v)}"></div>`;
   openModal(`<h2>⚡ जल्दी नई शीट</h2>
     <div class="hint">"<b>${esc(QS.name)}</b>" जैसी शीट बनेगी, अंक खाली रहेंगे।</div>
-    <label>नई शीट का विषय</label><input type="text" id="q_sub" list="subjList" placeholder="जैसे: विज्ञान, गणित, हिंदी">
+    <label>नई शीट का विषय</label><input type="text" id="q_sub" list="subjList" placeholder="जैसे: विज्ञान, गणित, Health Care" oninput="quickRec()">
+    <div class="row2">${f('q_mt','पूर्णांक सैद्धांतिक',QS.maxT,'number')}${f('q_mp','पूर्णांक प्रायोगिक',QS.maxP,'number')}</div>
+    <div class="hint" id="q_rec"></div>
     <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--pri)">कक्षा, अनुक्रमांक, परीक्षा या शिक्षक बदलें</summary>
       <div class="row2">${f('q_cls','कक्षा',QS.cls)}${f('q_sec','सेक्शन',QS.sec||'')}</div>
       <label>संकाय / ग्रुप (कक्षा 11–12)</label><input type="text" id="q_grp" list="grpList" maxlength="30" placeholder="जैसे: कला, जीव विज्ञान" value="${esc(QS.grp||'')}">
@@ -870,10 +1109,17 @@ function quickSheet(){
       ${f('q_tea','शिक्षक का नाम',c.evaluator||'')}
       <label>शिक्षक का पद</label><select id="q_post">${postOpts(c.post)}</select>
     </details>
-    <div class="hint">पूर्णांक और ग्रेड वही रहेंगे। बाद में ✎ बदलें या ⚙ सेटिंग से बदल सकते हैं।</div>
+    <div class="hint">ग्रेड की तालिका वही रहेगी; पूर्णांक विषय के अनुसार अपने-आप भरता है। बाद में ✎ बदलें या ⚙ सेटिंग से बदल सकते हैं।</div>
     <div class="foot"><button class="btn" onclick="closeModal()">रद्द करें</button><button class="btn pri" onclick="createQuick()">✔ शीट बनाएं</button></div>`);
   setTimeout(()=>$('#q_sub')?.focus(),50);
 }
+function quickRec(){
+  const r=recMax($('#q_cls').value,$('#q_sub').value),a=$('#q_mt'),b=$('#q_mp');
+  if(!a.dataset.manual){a.value=r?r.t:QS.maxT;b.value=r?r.p:QS.maxP}
+  $('#q_rec').textContent=r?`⭐ सुझाया: ${r.t} + ${r.p} — ${r.why}`:'';
+}
+document.addEventListener('input',e=>{if(['q_cls','q_grp'].includes(e.target.id))setSubjList($('#q_cls').value,$('#q_grp').value.trim());else if(['e_cls','e_grp'].includes(e.target.id))setSubjList($('#e_cls').value,$('#e_grp').value.trim());
+  if(['q_mt','q_mp'].includes(e.target.id))$('#q_mt').dataset.manual=1;else if(e.target.id==='q_cls')quickRec()});
 function createQuick(){
   const g=id=>$('#'+id).value.trim(),sub=g('q_sub'),first=g('q_first'),n=Math.floor(+g('q_n'));
   if(!sub)return toast('नया विषय लिखें');
@@ -881,8 +1127,9 @@ function createQuick(){
   if(!/^\d+$/.test(first))return toast('अनुक्रमांक केवल अंकों में लिखें');
   if(!(n>0&&n<=500))return toast('1 से 500 के बीच संख्या लिखें');
   if(g('q_ex')==='c'&&!g('q_exn'))return toast('परीक्षा का नाम लिखें');
+  if(!(+g('q_mt')>0)||!(+g('q_mp')>=0))return toast('सही पूर्णांक भरें');
   const c=clone(QS),same=first===String(QS.first)&&n===QS.rolls.length;
-  Object.assign(c,{id:uid(),subject:sub,cls:g('q_cls'),grp:g('q_grp'),sec:g('q_sec'),exam:g('q_ex'),examName:g('q_exn'),first,rolls:same?c.rolls:mkRolls(first,n),marks:{},sum:{ac:{},rm:{}},sumOv:{},absUndo:[]});
+  Object.assign(c,{id:uid(),subject:sub,cls:g('q_cls'),grp:g('q_grp'),sec:g('q_sec'),exam:g('q_ex'),examName:g('q_exn'),first,rolls:same?c.rolls:mkRolls(first,n),marks:{},sum:{ac:{},rm:{}},sumOv:{},absUndo:[],sug:{},sugOld:{},autoP:{},noAuto:{},grace:{},maxT:g('q_mt'),maxP:g('q_mp')||'0'});
   c.name=`कक्षा ${clsLabel(c)} – ${sub} – ${examLabel(c)}`;
   cfgOf(c).evaluator=g('q_tea');c.cfg.post=g('q_post');
   addPreset('teachers',c.cfg.evaluator&&{name:c.cfg.evaluator,post:c.cfg.post});addPreset('rolls',{cls:c.cls,grp:c.grp,sec:c.sec,first,n});
@@ -1303,6 +1550,19 @@ function showGuide(){
       <li><b>💡 प्रायोगिक सुझाव:</b> सैद्धांतिक अंक के हिसाब से प्रायोगिक/प्रोजेक्ट अंक भरता है (पुराने डेटा और इस शीट के भरे अंकों से सीखकर)। भरे अंक नीले दिखते हैं; जाँचकर बदलें, <b>✔ सब ठीक हैं</b> या <b>↶ पूर्ववत</b> करें। प्रिंट से पहले बिना जाँचे सुझावों की याद दिलाई जाती है।</li>
       <li><b>प्रिंट:</b> अक्षर बड़े करने पर अनुक्रमांक आदि अब खाने की रेखा से बाहर नहीं जाते; ऐसा आकार अपने-आप छोड़ दिया जाता है।</li>
     </ul>
+    <h3>नया: व्यावसायिक विषय, अपने-आप प्रायोगिक, शिक्षक क्रम</h3>
+    <ul>
+      <li><b>पद:</b> "व्यावसायिक शिक्षक" या "अन्य पद — खुद लिखें" चुनें।</li>
+      <li><b>कक्षा 9–12:</b> विषय चुनते समय व्यावसायिक विषय भी दिखते हैं; विषय के अनुसार पूर्णांक अपने-आप भरता है (बदल सकते हैं)।</li>
+      <li><b>⚡ प्रायोगिक अपने-आप:</b> पहले 3 प्रायोगिक अंक खुद भरें। बाकी में, ऊपर जैसा सैद्धांतिक अंक होने पर वही प्रायोगिक भरेगा, नहीं तो आस-पास का। नीले अंक जाँचें। टिक हटाकर बंद करें।</li>
+      <li><b>क्रम:</b> ऊपर की ड्रॉपडाउन से "कक्षा अनुसार" या "शिक्षक अनुसार" चुनें।</li>
+    </ul>
+    <h3>पास के क़रीब विद्यार्थी और ग्रेस अंक</h3>
+    <ul>
+      <li><b>पीली पंक्ति:</b> पास होने से 1–5 अंक दूर। <b>गुलाबी:</b> A.C या R.MSA में से सिर्फ़ एक में फेल।</li>
+      <li>ऊपर की पट्टी में <b>देखें</b> दबाएँ, सूची जाँचें, फिर <b>हाँ</b> दबाने पर ही अंक बदलते हैं (<b>हरी</b> पंक्ति)।</li>
+      <li><b>↶ मूल अंक लौटाएँ</b> से पुराने अंक वापस आते हैं और <b>📋 सूची कॉपी</b> से ग्रेस का रिकॉर्ड मिलता है।</li>
+    </ul>
     <h3>6) डेटा और बैकअप</h3>
     <p>आपका काम इसी ब्राउज़र में अपने-आप सेव होता है। दूसरे फोन/कंप्यूटर पर ले जाने या ब्राउज़र का डेटा साफ करने से पहले होम पेज या ⚙ सेटिंग से <b>⬇ बैकअप सेव करें</b>।</p>
     <ul>
@@ -1317,7 +1577,7 @@ function showGuide(){
 }
 
 $('#grpList').innerHTML=STREAMS.map(x=>`<option value="${x[0]}">`).join('');
-$('#subjList').innerHTML=[...new Set([...SUBJ_JR,...SUBJ_SR])].map(x=>`<option value="${x}">`).join('');
+$('#subjList').innerHTML=[...new Set([...SUBJ_JR,...SUBJ_SR,...VOC_JR,...VOC_SR])].map(x=>`<option value="${x}">`).join('');
 pageStyle();render();
 if(!localStorage.getItem('marksheet.intro.seen')){
   setTimeout(showGuide,250);
