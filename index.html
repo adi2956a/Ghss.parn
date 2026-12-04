@@ -141,6 +141,14 @@ table.s input[type=checkbox]{width:20px;height:20px;padding:0;accent-color:var(-
 .sh .sm .half{display:flex;gap:6px}
 .sh .sm .half>table{flex:1}
 .sh tr{page-break-inside:avoid}
+.sh.fit{font-size:calc(11.5px*var(--f));line-height:1.25}
+.sh.fit td,.sh.fit th{height:calc(6.1mm*var(--f));padding:calc(1.5px*var(--f)) 3px;font-size:inherit}
+.sh.fit .ttl{font-size:calc(17px*var(--f));padding:calc(5px*var(--f))}
+.sh.fit .sch{font-size:calc(13px*var(--f))}
+.sh.fit .inf td{height:calc(7mm*var(--f))}
+.sh.fit table.s td{padding:0 4px;height:calc(5.4mm*var(--f))}
+.sh.fit .sg{padding-top:calc(36px*var(--f))}
+.sh.fit .signs{padding-top:calc(36px*var(--f))}
 .sh thead{display:table-header-group}
 @media print{
   body{background:#fff}
@@ -906,11 +914,56 @@ function pageStyle(wide){
   let e=document.getElementById('pgStyle');if(!e){e=document.createElement('style');e.id='pgStyle';document.head.appendChild(e)}
   e.textContent=`@page{size:A4${wide?' landscape':''};margin:0}`;return mm;
 }
-/* @page मार्जिन 0 रखने से ब्राउज़र तारीख, नाम और पता नहीं छापता; हाशिया हर पेज पर इस ढाँचे से बनता है */
-function framed(html,mm){
-  const gap=`<tr><td style="height:${mm}mm;padding:0"></td></tr>`;
-  return `<table style="width:100%;border-collapse:collapse"><thead>${gap}</thead><tbody><tr><td style="padding:0 ${mm}mm">${html}</td></tr></tbody><tfoot>${gap}</tfoot></table>`;
+/* ---- पेज में फ़िट करना ----
+   @page मार्जिन 0 है (ब्राउज़र तारीख/पता न छापे); हर पेज खुद बनता है और हाशिया उसके अंदर रहता है */
+const MM=96/25.4;
+/* दिए गए आकार f पर सामग्री को पेजों में बाँटो; हर पेज का HTML लौटाता है */
+function paginate(html,f,wmm,hmm){
+  const box=document.createElement('div');
+  box.style.cssText=`position:absolute;left:-10000px;top:0;width:${wmm}mm`;box.innerHTML=html;document.body.appendChild(box);
+  const root=box.firstElementChild;root.classList.add('fit');root.style.setProperty('--f',f);
+  const main=root.querySelector('table.main'),rows=[...main.tBodies[0].rows];
+  const y=e=>e.getBoundingClientRect(),R=y(root),M=y(main);
+  const head=M.top-R.top,th=y(main.tHead).height,tail=R.bottom-M.bottom+2,hs=rows.map(x=>y(x).height),H=hmm*MM;
+  const pages=[[]];let used=head+th;
+  rows.forEach((_,i)=>{if(used+hs[i]>H&&pages[pages.length-1].length){pages.push([]);used=th}pages[pages.length-1].push(i);used+=hs[i]});
+  if(used+tail>H){/* नीचे का गोशवारा/हस्ताक्षर अगले पेज पर, साथ में कुछ पंक्तियाँ */
+    const last=pages[pages.length-1],move=last.splice(Math.max(1,last.length-3));pages.push(move);
+  }
+  const before=[],after=[];let seen=false;
+  [...root.children].forEach(c=>{if(c===main)seen=true;else(seen?after:before).push(c.outerHTML)});
+  const cg=main.querySelector('colgroup'),shell=main.cloneNode(false).outerHTML.replace('</table>','');
+  const out=pages.map((p,k)=>`<div class="sh fit" style="--f:${f}">${k?'':before.join('')}${p.length?`${shell}${cg?cg.outerHTML:''}${main.tHead.outerHTML}<tbody>${p.map(i=>rows[i].outerHTML).join('')}</tbody></table>`:''}${k===pages.length-1?after.join(''):''}</div>`);
+  box.remove();return out;
 }
+const FIT_STEPS=[];for(let f=160;f>=60;f-=2)FIT_STEPS.push(f/100);
+/* हर विकल्प के लिए सबसे सही आकार: सामान्य, 1, 2, 4 पेज और अपने-आप */
+function fitPlans(html,wmm,hmm){
+  const memo={},get=f=>memo[f]||(memo[f]=paginate(html,f,wmm,hmm));
+  const normal={f:1,pages:get(1)},n=normal.pages.length,plans={normal};
+  for(const t of[1,2,4]){/* t पेज में आने वाला सबसे बड़ा आकार */
+    const f=FIT_STEPS.find(f=>get(f).length<=t);
+    if(f!==undefined&&get(f).length===t)plans[t]={f,pages:get(f)};
+  }
+  const down=[4,2,1].filter(t=>t<n&&plans[t]&&plans[t].f>=.7);
+  const up=[2,4].find(t=>t>n&&plans[t]);
+  if([1,2,4].includes(n)){
+    const low=n===4?plans[2]:n===2?plans[1]:null;
+    plans.auto=low&&low.f>=.85?low:normal;/* बस कुछ पंक्तियाँ बाहर हों तो कम पेज */
+  }else plans.auto=down.length?plans[down[0]]:up?plans[up]:normal;
+  return plans;
+}
+const pageDivs=(pages,pad)=>pages.map((p,k)=>`<div style="padding:${pad}mm;${k<pages.length-1?'break-after:page;page-break-after:always':''}">${p}</div>`).join('');
+let FIT=null;
+function chooseFit(html,wide,go){
+  const mm=pageStyle(wide),w=(wide?297:210)-2*mm,hh=(wide?210:297)-2*mm-4;
+  FIT={plans:fitPlans(html,w,hh),go,mm,w,wide};
+  const P=FIT.plans,size=p=>Math.round(p.f*100);
+  const opt=(k,label)=>P[k]?`<button class="opt" onclick="useFit('${k}')">${label} <small>· ${P[k].pages.length} पेज · अक्षर ${size(P[k])}%</small></button>`:`<button class="opt" disabled style="opacity:.45">${label} <small>· इतनी पंक्तियों में संभव नहीं</small></button>`;
+  openModal(`<h2>कितने पेज में चाहिए?</h2><div class="opts c1" style="margin-top:10px">${opt('auto','⭐ अपने-आप (सुझाया)')}${opt(1,'1 पेज')}${opt(2,'2 पेज')}${opt(4,'4 पेज')}${opt('normal','सामान्य आकार')}</div>
+    <div class="hint">100% से कम = अक्षर और पंक्तियाँ छोटी, ज़्यादा = बड़ी।</div><div class="foot"><button class="btn" onclick="closeModal()">रद्द करें</button><span></span></div>`);
+}
+function useFit(k){const x=FIT;closeModal();x.go(x.plans[k].pages,x)}
 function sheetHTML(sh){
   const st=cfgOf(sh),hasP=+sh.maxP>0,tot=(+sh.maxT||0)+(+sh.maxP||0);
   const C=[
@@ -919,7 +972,7 @@ function sheetHTML(sh){
    {k:'t',w:10,h:`सैद्धांतिक<br>/${esc(sh.maxT)}`,c:(i,r,m)=>cellTxt(sh,i,m.t||'')},
    {k:'p',w:10,h:`प्रायोगिक/<br>प्रोजेक्ट<br>/${esc(sh.maxP)}`,c:(i,r,m)=>hasP?cellTxt(sh,i,m.p||''):cellTxt(sh,i,'')},
    {k:'tot',w:8,h:`योग<br>/${tot}`,c:(i,r,m,x)=>cellTxt(sh,i,x.tot)},
-   {k:'w',w:19,h:'शब्दों में',c:(i,r,m,x)=>cellTxt(sh,i,x.w),s:'font-size:9.5px;line-height:1.15'},
+   {k:'w',w:19,h:'शब्दों में',c:(i,r,m,x)=>cellTxt(sh,i,x.w),s:'font-size:calc(9.5px*var(--f,1));line-height:1.15'},
    {k:'ac',w:11,h:'ग्रेड A.C',c:(i,r,m,x)=>esc(x.ac)},
    {k:'rm',w:12,h:'ग्रेड R.MSA',c:(i,r,m,x)=>esc(x.rm)}
   ].filter(x=>!hid(sh,'prt',x.k));
@@ -931,7 +984,7 @@ function sheetHTML(sh){
    ${st.school?`<div class="sch">${esc(st.school)}</div>`:''}
    <div class="ttl">${esc(title(sh))}</div>
    <table class="inf" style="margin-top:3px"><tr><td style="width:10%">कक्षा</td><td style="width:20%">${esc(clsLabel(sh))}</td><td style="width:10%">विषय</td><td style="width:25%">${esc(sh.subject)}</td><td style="width:10%">पूर्णांक</td><td>सै. ${esc(sh.maxT)} + प्रा. ${esc(sh.maxP)} = ${tot}</td></tr></table>
-   <table class="mk" style="margin-top:3px"><colgroup>${C.map(x=>`<col style="width:${(x.w/sumW*100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${C.map(x=>`<th>${x.h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+   <table class="mk main" style="margin-top:3px"><colgroup>${C.map(x=>`<col style="width:${(x.w/sumW*100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${C.map(x=>`<th>${x.h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
    <div class="bot">${sums?`<div class="sm"><div style="font-weight:700;margin-bottom:2px">गोशवारा</div><div class="half">${sums}</div></div>`:''}
    <div class="sg"><div>मूल्यांकनकर्ता हस्ताक्षर</div>${st.evaluator?`<p style="margin:6px 0 0;font-weight:700">${esc(st.evaluator)}</p>`:''}${st.post?`<p style="margin:${st.evaluator?0:6}px 0 0">${esc(st.post)}</p>`:''}</div></div></div>`;
 }
@@ -965,18 +1018,22 @@ function checkThen(label,go){
   openModal(`<h2>⚠ ${label} से पहले जाँच लें</h2><ul style="line-height:1.8;padding-left:20px">${l.map(x=>`<li>${x}</li>`).join('')}</ul>
     <div class="foot" style="flex-wrap:wrap"><button class="btn pri" onclick="closeModal()">✎ पहले सुधारें</button><button class="btn" onclick="closeModal();GO()">फिर भी ${label} करें</button></div>`);
 }
-function doPrint(){const sh=cur();if(!sh)return;const mm=pageStyle();$('#printArea').innerHTML=framed(sheetHTML(sh),mm);document.title=fileName(sh);setTimeout(()=>window.print(),80)}
-async function makePDF(){
-  const sh=cur();if(!sh)return;
-  if(!window.html2pdf){toast('PDF टूल लोड नहीं हुआ। प्रिंट खुल रहा है — "Save as PDF" चुनें');return doPrint()}
-  toast('PDF बन रही है…');
-  const mm=pageStyle(),bt=document.querySelector('[onclick*="makePDF"]');if(bt)bt.classList.add('busy');
-  const el=document.createElement('div');el.style.cssText=`width:${210-2*mm}mm;background:#fff`;el.innerHTML=sheetHTML(sh);
-  try{
-    await html2pdf().set({margin:[mm,mm,mm,mm],filename:fileName(sh)+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.bot']}}).from(el).save();
-    toast('PDF डाउनलोड हो गई ✔');
-  }catch(e){toast('PDF में दिक्कत — प्रिंट से सेव करें');doPrint()}finally{if(bt)bt.classList.remove('busy')}
+function printPages(pages,x,name){
+  pageStyle(x.wide);$('#printArea').innerHTML=pageDivs(pages,x.mm);document.title=name;setTimeout(()=>window.print(),80);
 }
+async function savePDF(pages,x,name){
+  if(!window.html2pdf){toast('PDF टूल लोड नहीं हुआ। प्रिंट खुल रहा है — "Save as PDF" चुनें');return printPages(pages,x,name)}
+  toast('PDF बन रही है…');
+  const bt=document.querySelector('[onclick*="makePDF"]');if(bt)bt.classList.add('busy');
+  const el=document.createElement('div');el.style.cssText=`width:${x.w}mm;background:#fff`;
+  el.innerHTML=pages.map((p,k)=>`<div style="${k?'page-break-before:always':''}">${p}</div>`).join('');
+  try{
+    await html2pdf().set({margin:[x.mm,x.mm,x.mm,x.mm],filename:name+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:x.wide?'landscape':'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.bot','.signs']}}).from(el).save();
+    toast('PDF डाउनलोड हो गई ✔');
+  }catch(e){toast('PDF में दिक्कत — प्रिंट से सेव करें');printPages(pages,x,name)}finally{if(bt)bt.classList.remove('busy')}
+}
+function doPrint(){const sh=cur();if(!sh)return;chooseFit(sheetHTML(sh),false,(p,x)=>printPages(p,x,fileName(sh)))}
+function makePDF(){const sh=cur();if(!sh)return;chooseFit(sheetHTML(sh),false,(p,x)=>savePDF(p,x,fileName(sh)))}
 
 /* ================= कक्षा परिणाम ================= */
 let RS=null;
@@ -1033,25 +1090,15 @@ function resultHTML(){
   const s=RS.sheets[0],school=cfgOf(s).school,count=k=>RS.rows.filter(x=>x.res===k).length;
   return `<div class="sh">
    ${school?`<div class="sch">${esc(school)}</div>`:''}<div class="ttl">कक्षा ${esc(clsLabel(s))} – ${esc(title(s))} – परिणाम पत्रक</div>
-   <table style="margin-top:4px"><thead><tr>${resultHead().map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${resultRows().map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+   <table class="main" style="margin-top:4px"><thead><tr>${resultHead().map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${resultRows().map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
    <p style="margin:6px 0">* पास अंक (${RS.pass}%) से कम · A = अनुपस्थित · ? = अंक खाली या गलत · – = विषय में नाम नहीं</p>
    <p style="margin:6px 0;font-weight:700">कुल विद्यार्थी: ${RS.rows.length} · ${['उत्तीर्ण','पूरक','अनुत्तीर्ण','अनुपस्थित','अधूरा'].map(k=>`${k}: ${count(k)}`).join(' · ')}</p>
    <div class="signs"><div>कक्षा शिक्षक हस्ताक्षर</div><div>प्राचार्य हस्ताक्षर</div></div></div>`;
 }
 const resultName=()=>{const s=RS.sheets[0];return `परिणाम – कक्षा ${clsLabel(s)} – ${title(s)}`.replace(/[\\/:*?"<>|]/g,'')};
 function copyResult(){copyText([resultHead(),...resultRows()].map(r=>r.map(x=>String(x).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n'))}
-function printResult(){
-  const mm=pageStyle(true);$('#printArea').innerHTML=framed(resultHTML(),mm);document.title=resultName();setTimeout(()=>window.print(),80);
-}
-async function pdfResult(){
-  if(!window.html2pdf){toast('PDF टूल लोड नहीं हुआ। प्रिंट खुल रहा है — "Save as PDF" चुनें');return printResult()}
-  toast('PDF बन रही है…');
-  const mm=pageStyle(true),el=document.createElement('div');el.style.cssText=`width:${297-2*mm}mm;background:#fff`;el.innerHTML=resultHTML();
-  try{
-    await html2pdf().set({margin:[mm,mm,mm,mm],filename:resultName()+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy'],avoid:['tr','.signs']}}).from(el).save();
-    toast('PDF डाउनलोड हो गई ✔');
-  }catch(e){toast('PDF में दिक्कत — प्रिंट से सेव करें');printResult()}
-}
+function printResult(){chooseFit(resultHTML(),true,(p,x)=>printPages(p,x,resultName()))}
+function pdfResult(){chooseFit(resultHTML(),true,(p,x)=>savePDF(p,x,resultName()))}
 
 /* ================= पहली बार उपयोग: परिचय / सहायता ================= */
 function showGuide(){
@@ -1084,6 +1131,7 @@ function showGuide(){
       <span class="k">⚙ सेटिंग</span><span class="v">शीट खुली हो तो <b>उसी शीट</b> का स्कूल, शिक्षक का नाम, ग्रेड का आधार (योग / सैद्धांतिक / प्रायोगिक) और ग्रेड की रेंज (जैसे 52-70) — हर शीट का अलग सेव रहता है। होम पेज से खोलने पर ये <b>नई शीटों का डिफ़ॉल्ट</b> बनते हैं। प्रिंट मार्जिन, ऑटो-फिल और बैकअप सभी शीटों के लिए हैं।</span>
       <span class="k">❔ परिचय</span><span class="v">यही गाइड फिर से खोलता है।</span>
       <span class="k">⬇ PDF</span><span class="v">शीट की A4 PDF फ़ाइल डाउनलोड करता है।</span>
+      <span class="k">पेज चुनें</span><span class="v">PDF या प्रिंट से पहले पूछता है: अपने-आप, 1, 2, 4 पेज या सामान्य आकार। अक्षर और पंक्तियाँ उसी हिसाब से छोटी-बड़ी होती हैं।</span>
       <span class="k">🖨 प्रिंट</span><span class="v">प्रिंटर के लिए तैयार पेज खोलता है (वहाँ "Save as PDF" भी चुन सकते हैं)।</span>
     </div>
 
